@@ -1,0 +1,90 @@
+[
+  {
+    "id": "picket_corvette",
+    "name": "Picket Corvette",
+    "type": "ship",
+    "cost": 1,
+    "text": "Fast, cheap screen for the front line.",
+    "hull": 3, "armor": 0, "shield": 2, "shieldRegen": 1, "supplies": 4,
+    "moveTurns": 1, "moveCost": 1,
+    "weapons": [
+      { "name": "Pulse Laser", "damage": 2, "minRange": 1, "maxRange": 1 }
+    ]
+  },
+  {
+    "id": "strike_frigate",
+    "name": "Strike Frigate",
+    "type": "ship",
+    "cost": 3,
+    "text": "A flexible line ship with a short-range gun and a missile rack.",
+    "hull": 5, "armor": 1, "shield": 3, "shieldRegen": 2, "supplies": 6,
+    "moveTurns": 1, "moveCost": 1,
+    "weapons": [
+      { "name": "Autocannon", "damage": 2, "minRange": 1, "maxRange": 2 },
+      { "name": "Missile Rack", "damage": 3, "minRange": 2, "maxRange": 4, "supplyCost": 2 }
+    ]
+  },
+  {
+    "id": "artillery_battleship",
+    "name": "Artillery Battleship",
+    "type": "ship",
+    "cost": 6,
+    "text": "Devastating at long range, but can't hit what's close to it.",
+    "hull": 10, "armor": 3, "shield": 4, "shieldRegen": 2, "supplies": 8,
+    "moveTurns": 2, "moveCost": 3,
+    "weapons": [
+      { "name": "Mass Driver", "damage": 6, "minRange": 3, "maxRange": 5, "supplyCost": 2 }
+    ]
+  },
+  {
+    "id": "supply_tender",
+    "name": "Supply Tender",
+    "type": "ship",
+    "cost": 3,
+    "text": "At the start of your turn, restore 1 supply to every friendly ship.",
+    "hull": 6, "armor": 1, "shield": 2, "shieldRegen": 1, "supplies": 0,
+    "moveTurns": 2, "moveCost": 0,
+    "triggers": [
+      { "on": "TurnStart", "effects": [ { "type": "Resupply", "amount": 1, "target": "friendly_ships" } ] }
+    ]
+  },
+  {
+    "id": "fireship",
+    "name": "Fireship",
+    "type": "ship",
+    "cost": 2,
+    "text": "When destroyed, deal 2 damage to every enemy ship.",
+    "hull": 2, "armor": 0, "shield": 0, "supplies": 2,
+    "moveTurns": 1, "moveCost": 1,
+    "weapons": [
+      { "name": "Point Defense", "damage": 1, "minRange": 1, "maxRange": 1 }
+    ],
+    "triggers": [
+      { "on": "Destroyed", "effects": [ { "type": "DealDamage", "amount": 2, "target": "enemy_ships" } ] }
+    ]
+  },
+  {
+    "id": "torpedo_salvo",
+    "name": "Torpedo Salvo",
+    "type": "order",
+    "cost": 2,
+    "text": "Deal 4 damage to any target.",
+    "triggers": [
+      { "on": "Played", "choose": "any", "effects": [ { "type": "DealDamage", "amount": 4, "target": "chosen" } ] }
+    ]
+  },
+  {
+    "id": "emergency_resupply",
+    "name": "Emergency Resupply",
+    "type": "order",
+    "cost": 1,
+    "text": "Restore 4 supplies and 2 shields to a ship. Draw a card.",
+    "triggers": [
+      { "on": "Played", "choose": "ship", "effects": [
+        { "type": "Resupply", "amount": 4, "target": "chosen" },
+        { "type": "RestoreShields", "amount": 2, "target": "chosen" },
+        { "type": "Draw", "amount": 1 }
+      ] }
+    ]
+  }
+]

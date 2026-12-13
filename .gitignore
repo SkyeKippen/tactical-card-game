@@ -1,0 +1,4 @@
+/bin/
+*.test
+*.out
+.idea/workspace.xml

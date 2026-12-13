@@ -1,0 +1,15 @@
+[
+  {
+    "id": "starter",
+    "name": "Starter Fleet",
+    "cards": [
+      { "card": "picket_corvette",      "count": 4 },
+      { "card": "strike_frigate",       "count": 3 },
+      { "card": "artillery_battleship", "count": 2 },
+      { "card": "supply_tender",        "count": 2 },
+      { "card": "fireship",             "count": 3 },
+      { "card": "torpedo_salvo",        "count": 3 },
+      { "card": "emergency_resupply",   "count": 3 }
+    ]
+  }
+]
