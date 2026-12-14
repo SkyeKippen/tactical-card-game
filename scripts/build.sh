@@ -7,6 +7,8 @@
 #
 # Output:
 #   dist/fleet-commander-vX.Y.Z-linux-amd64.tar.gz   the game + install.sh (no sudo, no packages)
+#   dist/fleet-commander-vX.Y.Z-linux-amd64          the same game as a bare binary, for testing:
+#                                                    run it straight from dist/, nothing to unpack
 #   dist/fleet-commander-vX.Y.Z-windows-amd64.zip    the game as a single .exe
 #   dist/fleet-commander-server-vX.Y.Z-linux-amd64   the game server, one file, no dependencies
 #
@@ -42,6 +44,7 @@ cp packaging/install.sh packaging/uninstall.sh packaging/fleet-commander.svg pac
 chmod +x "$stage/install.sh" "$stage/uninstall.sh"
 echo "$version ($commit)" > "$stage/VERSION"
 tar -C "$out" -czf "$out/fleet-commander-$version-linux-amd64.tar.gz" fleet-commander
+cp "$stage/fleet-commander" "$out/fleet-commander-$version-linux-amd64" # bare binary for quick testing
 rm -rf "$stage"
 
 echo "Building Windows game..."

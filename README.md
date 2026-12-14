@@ -93,6 +93,7 @@ FLEET_SERVER=wss://game.example.com/play ./scripts/build.sh # same, with your se
 ```
 
 - `dist/fleet-commander-v0.2.0-linux-amd64.tar.gz`: unpack and run `./install.sh`. It creates a `fleet-commander-linux` folder next to the unpacked one and installs the game there (no sudo). Everything stays in that folder, saved settings included, so deleting it removes the game; run it from a terminal with `fleet-commander-linux/fleet-commander`. `./install.sh --menu` also adds an app-menu entry and icon (in `~/.local/share`; `fleet-commander-linux/uninstall.sh` then removes those too).
+- `dist/fleet-commander-v0.2.0-linux-amd64`: the same Linux game as a bare binary, for testing. Run it straight from `dist/` (`./dist/fleet-commander-v0.2.0-linux-amd64 -practice`), nothing to unpack or install.
 - `dist/fleet-commander-v0.2.0-windows-amd64.zip`: one `.exe`, no installer needed (Windows SmartScreen may ask "Run anyway" since it isn't signed). Built without cgo, so it cross-compiles from Linux.
 - `dist/fleet-commander-server-v0.2.0-linux-amd64`: the server as a single file with no dependencies, for the home server.
 
