@@ -6,9 +6,9 @@ PATCH for fixes. A client and server with the same MAJOR.MINOR can play
 together; otherwise both sides are warned that the rules may differ.
 
 The number lives in `version/VERSION`. To release: change it, add a section
-here, commit, and tag the commit (`git tag v0.3.0`, then `git push --tags`).
+here, commit, and tag the commit (`git tag v0.4.0`, then `git push --tags`).
 
-## Unreleased
+## v0.3.0 (2026-12-14)
 
 ### New cards
 - Shield Overcharge (2): spend 2 supplies from one of your ships to double
@@ -26,6 +26,11 @@ here, commit, and tag the commit (`git tag v0.3.0`, then `git push --tags`).
   targets (minSupplies, noShields, hasShields), new effects SpendSupplies,
   OverchargeShields, Disable, DamageShields and HalveArmor.
 - Restoring shields no longer pulls an overcharged ship back down to max.
+
+### Client
+- Selecting your ship opens its info card with no weapon picked; picking a
+  weapon or MOVE hides it, clicking the selected ship again brings it back.
+- `build.sh` also writes a bare Linux binary to `dist/` for quick testing.
 
 ## v0.2.0 (2026-12-14)
 

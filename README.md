@@ -92,10 +92,10 @@ Those packages are only needed to *build*. The finished game needs nothing but l
 FLEET_SERVER=wss://game.example.com/play ./scripts/build.sh # same, with your server filled in for players
 ```
 
-- `dist/fleet-commander-v0.2.0-linux-amd64.tar.gz`: unpack and run `./install.sh`. It creates a `fleet-commander-linux` folder next to the unpacked one and installs the game there (no sudo). Everything stays in that folder, saved settings included, so deleting it removes the game; run it from a terminal with `fleet-commander-linux/fleet-commander`. `./install.sh --menu` also adds an app-menu entry and icon (in `~/.local/share`; `fleet-commander-linux/uninstall.sh` then removes those too).
-- `dist/fleet-commander-v0.2.0-linux-amd64`: the same Linux game as a bare binary, for testing. Run it straight from `dist/` (`./dist/fleet-commander-v0.2.0-linux-amd64 -practice`), nothing to unpack or install.
-- `dist/fleet-commander-v0.2.0-windows-amd64.zip`: one `.exe`, no installer needed (Windows SmartScreen may ask "Run anyway" since it isn't signed). Built without cgo, so it cross-compiles from Linux.
-- `dist/fleet-commander-server-v0.2.0-linux-amd64`: the server as a single file with no dependencies, for the home server.
+- `dist/fleet-commander-v0.3.0-linux-amd64.tar.gz`: unpack and run `./install.sh`. It creates a `fleet-commander-linux` folder next to the unpacked one and installs the game there (no sudo). Everything stays in that folder, saved settings included, so deleting it removes the game; run it from a terminal with `fleet-commander-linux/fleet-commander`. `./install.sh --menu` also adds an app-menu entry and icon (in `~/.local/share`; `fleet-commander-linux/uninstall.sh` then removes those too).
+- `dist/fleet-commander-v0.3.0-linux-amd64`: the same Linux game as a bare binary, for testing. Run it straight from `dist/` (`./dist/fleet-commander-v0.3.0-linux-amd64 -practice`), nothing to unpack or install.
+- `dist/fleet-commander-v0.3.0-windows-amd64.zip`: one `.exe`, no installer needed (Windows SmartScreen may ask "Run anyway" since it isn't signed). Built without cgo, so it cross-compiles from Linux.
+- `dist/fleet-commander-server-v0.3.0-linux-amd64`: the server as a single file with no dependencies, for the home server.
 
 The connect screen remembers the last server, room and callsign in `settings.json`: next to the game if a `settings.json` is already there (the installed copy has one, which keeps it self-contained), otherwise in `~/.config/fleet-commander/`. Command-line flags still win.
 
@@ -216,12 +216,12 @@ When the engine reaches the question it stops and sets `Game.Pending` (who must 
 
 ## Versions
 
-The current version is in `version/VERSION` (now **0.2.0**), and what changed in each one is in [CHANGELOG.md](CHANGELOG.md). It's semantic versioning: while the game is 0.x, bump the middle number for new features or rule changes and the last one for fixes.
+The current version is in `version/VERSION` (now **0.3.0**), and what changed in each one is in [CHANGELOG.md](CHANGELOG.md). It's semantic versioning: while the game is 0.x, bump the middle number for new features or rule changes and the last one for fixes.
 
 - Every program prints it with `-version`; the graphical client shows it on the connect screen, in the window title and under OPTIONS.
 - `scripts/build.sh` puts it in the package names and stamps each binary with the git commit (`v0.2.0 (3f2a1bc)`, with `-dirty` if there were uncommitted changes).
 - Clients send their version when they join. If the server's MAJOR.MINOR differs, both the server's notice and the graphical client warn that the rules may differ. Nobody is refused.
-- To release: edit `version/VERSION`, add a CHANGELOG section, commit, then `git tag v0.3.0` and `git push --tags`.
+- To release: edit `version/VERSION`, add a CHANGELOG section, commit, then `git tag v0.4.0` and `git push --tags`.
 
 ## Milestones
 
