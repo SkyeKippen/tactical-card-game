@@ -10,6 +10,7 @@
 package main
 
 import (
+	"cardgame/version"
 	"context"
 	"errors"
 	"flag"
@@ -31,7 +32,12 @@ func main() {
 	colors := flag.String("colors", textui.DefaultTheme, "color scheme: "+strings.Join(textui.ThemeNames(), ", "))
 	noColor := flag.Bool("nocolor", false, "plain text, no colors")
 	noClear := flag.Bool("noclear", false, "don't clear the screen and redraw after each change")
+	showVersion := flag.Bool("version", false, "print the version and quit")
 	flag.Parse()
+	if *showVersion {
+		fmt.Println("Fleet Commander terminal client", version.String())
+		return
+	}
 
 	if *noColor || os.Getenv("NO_COLOR") != "" {
 		*colors = "none"

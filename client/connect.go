@@ -1,6 +1,7 @@
 package client
 
 import (
+	"cardgame/version"
 	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -92,7 +93,7 @@ func (a *App) drawConnect(screen *ebiten.Image) {
 	c.Fill(panel, rgba(0x081828, 0.92))
 	c.Stroke(panel, 1.5, rgba(0x5FE3FF, 0.6))
 	c.Text("FLEET COMMANDER", head(44), panel.CX(), panelY+34, Center, colCyan)
-	c.Text("HOLO-TABLE LINK", mono(13), panel.CX(), panelY+92, Center, colDim)
+	c.Text("HOLO-TABLE LINK · "+version.String(), mono(13), panel.CX(), panelY+92, Center, colDim)
 
 	blink := (a.frame/30)%2 == 0
 	for i, f := range a.fields {
@@ -130,6 +131,7 @@ func (a *App) drawConnect(screen *ebiten.Image) {
 	}
 	c.Text("Tab: next box · Enter: connect · Practice: play both fleets on this screen",
 		mono(11), ScreenW/2, ScreenH-40, Center, fade(colDim, 0.8))
+	c.Text(version.String(), mono(11), ScreenW-24, ScreenH-40, Right, fade(colDim, 0.8))
 }
 
 // ---- Waiting for an opponent ---------------------------------------------
@@ -168,6 +170,9 @@ func (a *App) drawWaiting(screen *ebiten.Image, c Canvas) {
 		status = "Waiting for an opponent"
 	}
 	c.Text(status+dots, body(20), 60, 78, Left, colInk)
+	if a.versionMsg != "" {
+		c.Text(Fit(a.versionMsg, body(16), cancelBtn().X-80), body(16), 60, 108, Left, colAmber)
+	}
 
 	b := cancelBtn()
 	button(c, b, false, b.Contains(a.mx, a.my), true)

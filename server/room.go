@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cardgame/version"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
@@ -142,7 +143,7 @@ func (r *room) notice(p engine.PlayerID, text string) {
 
 func (r *room) welcome(p engine.PlayerID) {
 	r.seats[p].c.send(protocol.ServerMsg{
-		Type: protocol.TypeWelcome, Seat: p, Token: r.seats[p].token, Room: r.name,
+		Type: protocol.TypeWelcome, Seat: p, Token: r.seats[p].token, Room: r.name, Version: version.Number(),
 		Text: fmt.Sprintf("You are %s in room %q.", r.label(p), r.name),
 	})
 }
@@ -174,7 +175,11 @@ func (r *room) join(c *conn, j protocol.Join) error {
 	}
 	r.seats[p] = seat{taken: true, name: j.Name, token: newToken(), c: c}
 	r.welcome(p)
-	r.srv.cfg.Logf("room %q: %s joined", r.name, r.label(p))
+	r.srv.cfg.Logf("room %q: %s joined (client %s)", r.name, r.label(p), clientVersion(j))
+	if j.Version != "" && !version.Compatible(j.Version, version.Number()) {
+		c.send(protocol.ServerMsg{Type: protocol.TypeNotice, Text: fmt.Sprintf(
+			"Version mismatch: this server runs v%s and your game is v%s. Rules may differ; update to match.", version.Number(), j.Version)})
+	}
 
 	other := p.Opponent()
 	if !r.seats[other].taken {
@@ -294,4 +299,11 @@ func newToken() string {
 		panic(err) // crypto/rand never fails on supported systems
 	}
 	return hex.EncodeToString(b)
+}
+
+func clientVersion(j protocol.Join) string {
+	if j.Version == "" {
+		return "unknown version"
+	}
+	return "v" + j.Version
 }

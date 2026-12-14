@@ -1,6 +1,7 @@
 package client
 
 import (
+	"cardgame/version"
 	"errors"
 	"fmt"
 	"image"
@@ -42,6 +43,7 @@ type App struct {
 
 	// Connect screen.
 	waiting    bool    // connected, waiting for an opponent (the guide shows)
+	versionMsg string  // set when the server runs a different game version
 	waitScroll float64 // how far the guide is scrolled while waiting
 	waitH      float64 // the guide's height
 	fields     [3]field
@@ -186,6 +188,11 @@ func (a *App) receive(msg protocol.ServerMsg) {
 	switch msg.Type {
 	case protocol.TypeWelcome:
 		a.setStatus(msg.Text, false)
+		a.versionMsg = ""
+		if msg.Version != "" && !version.Compatible(msg.Version, version.Number()) {
+			a.versionMsg = fmt.Sprintf("Version mismatch: the server runs v%s, this game is %s. Rules may differ; update to match.", msg.Version, version.String())
+			a.sayErr(a.versionMsg)
+		}
 	case protocol.TypeWaiting:
 		a.setStatus(msg.Text, false)
 		a.waiting = !a.inGame

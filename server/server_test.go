@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cardgame/version"
 	"context"
 	"net/http/httptest"
 	"strings"
@@ -311,4 +312,19 @@ func TestGameOverEndsTheRoom(t *testing.T) {
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
+}
+
+// The server says its version on welcome, and warns a client whose
+// MAJOR.MINOR differs (but still lets it play).
+func TestVersionMismatchWarns(t *testing.T) {
+	url, _ := startServer(t, starterDecks(t))
+	p := join(t, url, protocol.Join{Room: "v", Name: "Old", Version: "0.0.9"})
+	w := p.expect(protocol.TypeWelcome)
+	if w.Version != version.Number() {
+		t.Errorf("welcome version = %q, want %q", w.Version, version.Number())
+	}
+	if n := p.expect(protocol.TypeNotice); !strings.Contains(n.Text, "Version mismatch") {
+		t.Errorf("notice = %q", n.Text)
+	}
+	p.expect(protocol.TypeWaiting)
 }

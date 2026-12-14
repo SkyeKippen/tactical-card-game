@@ -9,6 +9,7 @@
 package main
 
 import (
+	"cardgame/version"
 	"flag"
 	"fmt"
 	"log"
@@ -25,7 +26,12 @@ func main() {
 	deck1 := flag.String("deck1", "starter", "deck for Player 1")
 	deck2 := flag.String("deck2", "starter", "deck for Player 2")
 	seed := flag.Int64("seed", 0, "shuffle seed for every game (0 = a new one each game)")
+	showVersion := flag.Bool("version", false, "print the version and quit")
 	flag.Parse()
+	if *showVersion {
+		fmt.Println("Fleet Commander server", version.String())
+		return
+	}
 
 	if err := run(*addr, *deck1, *deck2, *seed); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
@@ -54,6 +60,6 @@ func run(addr, deck1, deck2 string, seed int64) error {
 		fmt.Fprintln(w, "Fleet Commander server. Connect with: go run ./cmd/client -server <this host:port>")
 	})
 	srv := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
-	log.Printf("Fleet Commander server listening on %s (WebSocket path /play)", addr)
+	log.Printf("Fleet Commander server %s listening on %s (WebSocket path /play)", version.String(), addr)
 	return srv.ListenAndServe()
 }

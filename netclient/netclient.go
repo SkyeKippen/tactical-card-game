@@ -14,6 +14,7 @@
 package netclient
 
 import (
+	"cardgame/version"
 	"context"
 	"errors"
 	"fmt"
@@ -47,6 +48,9 @@ type Client struct {
 }
 
 func New(url string, join protocol.Join) *Client {
+	if join.Version == "" {
+		join.Version = version.Number() // lets the server warn about a mismatch
+	}
 	return &Client{URL: url, Join: join, Incoming: make(chan protocol.ServerMsg, 16)}
 }
 

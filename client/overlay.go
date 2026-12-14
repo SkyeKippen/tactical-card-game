@@ -1,6 +1,7 @@
 package client
 
 import (
+	"cardgame/version"
 	"fmt"
 	"image"
 	"sort"
@@ -110,6 +111,8 @@ func (a *App) drawMenu(screen *ebiten.Image, c Canvas) {
 			button(c, r, false, r.Contains(a.mx, a.my), true)
 			c.TextMid(it.label, head(17), r.X+18, r.CY(), Left, colInk)
 		}
+		last := menuItemRect(len(menuItems) - 1)
+		c.Text("FLEET COMMANDER "+version.String(), mono(11), last.Right()-4, last.Bottom()+8, Right, colDim)
 	}
 	switch mu.shown {
 	case ovHowTo:

@@ -29,6 +29,9 @@ type Join struct {
 	Room  string `json:"room"`
 	Name  string `json:"name,omitempty"`
 	Token string `json:"token,omitempty"`
+	// Version is the client's game version (version.Number), so the
+	// server can warn about a mismatch. Empty from old clients.
+	Version string `json:"version,omitempty"`
 }
 
 // Action kinds, one per engine action.
@@ -115,6 +118,8 @@ type ServerMsg struct {
 	Seat  engine.PlayerID `json:"seat"`
 	Token string          `json:"token,omitempty"` // keep it to rejoin the seat
 	Room  string          `json:"room,omitempty"`
+	// Version is the server's game version (version.Number).
+	Version string `json:"version,omitempty"`
 
 	// update
 	View   *View          `json:"view,omitempty"`

@@ -13,6 +13,7 @@
 package main
 
 import (
+	"cardgame/version"
 	"flag"
 	"fmt"
 	"os"
@@ -43,7 +44,12 @@ func main() {
 	flag.StringVar(&o.Shot, "shot", "", "testing: save a screenshot to this PNG after the -clicks, then quit")
 	flag.IntVar(&o.ShotWait, "wait", 20, "testing: frames (1/60 s) between the last -clicks and the -shot")
 	clicks := flag.String("clicks", "", `testing: screen points to click before -shot, e.g. "600,400 1200,300"`)
+	showVersion := flag.Bool("version", false, "print the version and quit")
 	flag.Parse()
+	if *showVersion {
+		fmt.Println("Fleet Commander", version.String())
+		return
+	}
 
 	// Boxes not given on the command line start with what was typed last time.
 	set := map[string]bool{}
@@ -97,7 +103,7 @@ func main() {
 	}
 	ebiten.SetWindowSize(w, h)
 	ebiten.SetWindowSizeLimits(800, 450, limW, limH)
-	ebiten.SetWindowTitle("Fleet Commander · Holo-table")
+	ebiten.SetWindowTitle("Fleet Commander " + version.String())
 	ebiten.SetWindowResizingMode(ebiten.WindowResizingModeEnabled)
 	if maximise {
 		ebiten.MaximizeWindow() // needs resizing turned on first
