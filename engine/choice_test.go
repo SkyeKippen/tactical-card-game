@@ -132,3 +132,32 @@ func TestEmptyDeckDoesNothing(t *testing.T) {
 		t.Error("an empty deck shouldn't hurt (yet)")
 	}
 }
+
+// Each filter offers exactly the right things, in the fixed order.
+func TestChooseFilters(t *testing.T) {
+	g := setup(t)
+	mine := g.ship(0, "tank", RowMid)
+	theirs := g.ship(1, "tank", RowMid)
+	me, them := PlayerTarget(0), PlayerTarget(1)
+	cases := map[ChooseFilter][]Target{
+		ChooseAny:          {them, ShipTarget(theirs), me, ShipTarget(mine)},
+		ChooseShip:         {ShipTarget(theirs), ShipTarget(mine)},
+		ChooseEnemy:        {them, ShipTarget(theirs)},
+		ChooseEnemyShip:    {ShipTarget(theirs)},
+		ChooseFriendlyShip: {ShipTarget(mine)},
+		ChooseFriendly:     {me, ShipTarget(mine)},
+	}
+	for f, want := range cases {
+		got := g.choiceOptions(f, 0)
+		if len(got) != len(want) {
+			t.Errorf("%s: got %+v, want %+v", f, got, want)
+			continue
+		}
+		for i := range want {
+			if got[i] != want[i] {
+				t.Errorf("%s: got %+v, want %+v", f, got, want)
+				break
+			}
+		}
+	}
+}

@@ -7,10 +7,13 @@ A 2-player online, turn-based sci-fi fleet battle card game, written entirely in
 ```
 engine/    the rules: state, actions, combat, effects, triggers (no networking, no graphics)
 cards/     card definitions (core.json) and prebuilt decks (decks.json), embedded into the binary
-textui/    draws the game as text and turns typed commands into actions
+textui/    draws the game as text and turns typed commands into actions (hotseat and network)
+protocol/  client <-> server messages, and the per-player View that hides secret cards
+server/    runs matches over WebSockets; owns the real game state
+netclient/ connects to the server and reconnects if the line drops (shared by all clients)
 cmd/hotseat/  the terminal hotseat game (two players, one keyboard)
-protocol/  client <-> server messages            (milestone 3, placeholder)
-server/    runs matches, owns the real game state (milestone 3, placeholder)
+cmd/server/   the game server
+cmd/client/   the terminal client for online play
 client/    Ebitengine UI                          (milestone 4, placeholder)
 ```
 
@@ -35,8 +38,34 @@ info 2 / info #7    full details of a hand card / any card
 end                 end your turn
 ```
 
-When a card asks for a choice (like Torpedo Salvo's target), the game lists numbered options; type the number.
+When a card asks for a choice (like which enemy ship Torpedo Salvo hits), the game lists numbered options; type the number.
 Hand cards marked `x` cost more Command than you have right now.
+
+## Play online (server + terminal clients)
+
+One person runs the server; both players run a client.
+
+```
+go run ./cmd/server                                 # listens on port 8080
+go run ./cmd/client -name Skye                      # on the same machine
+go run ./cmd/client -server mypc:8080 -name Sam     # from another machine (e.g. Tailscale name or 100.x.y.z)
+```
+
+The first two clients in a room play each other (`-room` picks the room, default `main`); the first to join is Player 1 and goes first. Commands are the same as in the hotseat. Your own fleet is always drawn at the bottom. When it's not your turn you can still use `info`, `targets` and `board`.
+
+If a connection drops, the client reconnects by itself and carries on. The other player sees a notice; the seat is kept for 10 minutes after both players are gone.
+
+Server flags: `-addr :9000` (port), `-seed 42` (same shuffle every game), `-deck1`/`-deck2`. Client flags: `-server`, `-room`, `-name`, plus the hotseat's `-colors`, `-nocolor`, `-noclear`.
+
+### How online play works
+
+- **The server is the only real game.** Clients send *requests* (`{"kind":"fire","ship":7,"weapon":1,"target":...}`); the server checks them with the same `Game.Apply` the hotseat uses. A client can't cheat by editing its copy, because its copy is only for drawing.
+- **The server decides who is acting.** An action message has no player number in it: the server uses the seat the connection belongs to.
+- **Each player gets their own View** (`protocol.NewView`): the opponent's hand and both decks are sent only as counts. The opponent's draws arrive as "drew a card" with no card id, because ids are handed out in deck-list order and an id could give the card away.
+- **One goroutine per room** owns that room's `Game`, so no locks are needed: connections send it messages on a channel and it handles them one at a time.
+- The client rebuilds a read-only `engine.Game` from each View (`View.Game`), so the same `textui` drawing and command parsing work for both hotseat and online play.
+
+Messages (one JSON object per WebSocket message, see `protocol/`): the client sends `join` then `action`s; the server sends `welcome` (your seat and a rejoin token), `waiting`, `update` (a View plus the events you may see), `error` and `notice`.
 
 ## Fleet rules (current)
 
@@ -93,7 +122,16 @@ A trigger can ask its controller to pick a target partway through resolving. In 
 { "on": "Played", "choose": "enemy_ship", "effects": [ { "type": "DealDamage", "amount": 3, "target": "chosen" } ] }
 ```
 
-Filters: `any`, `ship`, `enemy`, `enemy_ship`, `friendly_ship`. All effects in that trigger share the one answer.
+Filters (all effects in that trigger share the one answer):
+
+| Filter          | Can pick                          | Use for                                  |
+|-----------------|-----------------------------------|------------------------------------------|
+| `enemy_ship`    | an enemy ship                     | attack cards (Torpedo Salvo)             |
+| `enemy`         | an enemy ship or the enemy player | attacks that may also hit the player     |
+| `friendly_ship` | one of your ships                 | ship-only repair (Emergency Resupply)    |
+| `friendly`      | one of your ships or yourself     | repair that can also heal you            |
+| `ship`          | any ship                          |                                          |
+| `any`           | any ship or either player         |                                          |
 
 When the engine reaches the question it stops and sets `Game.Pending` (who must answer, which card is asking, numbered options). `Apply` returns early, and the only legal action is `Choose{Player, Option}`; after that, resolution carries on exactly where it stopped. Everything is stored in the `Game`, so the network server can send the question to the right client and wait. Notes:
 
@@ -124,6 +162,6 @@ When the engine reaches the question it stops and sets `Game.Pending` (who must 
 
 1. ~~Engine + sample cards + tests~~ (now with rows, range bands, layered defenses, supplies, delayed movement)
 2. ~~Terminal hotseat to play-test the rules~~ (with pause-and-ask choices)
-3. WebSocket server + terminal clients, per-player views (hide the opponent's hand)
+3. ~~WebSocket server + terminal clients, per-player views (hide the opponent's hand)~~
 4. Ebitengine client
 5. Grow the card pool

@@ -35,36 +35,53 @@ func TargetName(g *engine.Game, t engine.Target) string {
 	return "nothing"
 }
 
-// Board draws the whole table from the point of view of the active player:
-// the opponent's fleet on top, the active player's fleet below, both with
-// their Close row nearest the front line in the middle.
-func Board(w io.Writer, g *engine.Game) {
-	me := g.Active
+// Board draws the whole table from the point of view of the active player
+// (the hotseat view, where whoever is acting sits at the keyboard).
+func Board(w io.Writer, g *engine.Game) { BoardFor(w, g, g.Active) }
+
+// BoardFor draws the table from me's point of view: the opponent's fleet on
+// top, me's fleet below, both with their Close row nearest the front line
+// in the middle, and me's hand at the bottom. Network clients use this, so
+// each player always sees their own fleet at the bottom.
+func BoardFor(w io.Writer, g *engine.Game, me engine.PlayerID) {
 	them := me.Opponent()
 
-	fmt.Fprintf(w, "\n══════ Turn %d · %s to act ══════\n", g.Turn, PlayerName(me))
-	playerLine(w, g, them)
-	for _, r := range []engine.Row{engine.RowRear, engine.RowMid, engine.RowClose} {
-		rowLines(w, g, them, r)
+	fmt.Fprintln(w, "\n"+paint(theme.Heading, fmt.Sprintf("══════ Turn %d · %s to act ══════", g.Turn, PlayerName(g.Active))))
+	playerLine(w, g, them, false)
+	for i, r := range []engine.Row{engine.RowRear, engine.RowMid, engine.RowClose} {
+		if i > 0 {
+			fmt.Fprintln(w, bandGap)
+		}
+		rowLines(w, g, them, r, false)
 	}
-	fmt.Fprintln(w, "        ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ front line ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄")
-	for _, r := range []engine.Row{engine.RowClose, engine.RowMid, engine.RowRear} {
-		rowLines(w, g, me, r)
+	fmt.Fprintln(w, "        "+paint(theme.Heading, "┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ front line ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄"))
+	for i, r := range []engine.Row{engine.RowClose, engine.RowMid, engine.RowRear} {
+		if i > 0 {
+			fmt.Fprintln(w, bandGap)
+		}
+		rowLines(w, g, me, r, true)
 	}
-	playerLine(w, g, me)
+	playerLine(w, g, me, true)
 
 	fmt.Fprintf(w, "\n%s's hand:\n", PlayerName(me))
 	Hand(w, g, me)
 }
 
-func playerLine(w io.Writer, g *engine.Game, pid engine.PlayerID) {
+func playerLine(w io.Writer, g *engine.Game, pid engine.PlayerID, mine bool) {
 	p := g.Players[pid]
-	fmt.Fprintf(w, "%-9s Life %-3d Command %d/%d   Hand %d  Deck %d  Discard %d\n",
-		PlayerName(pid), p.Life, p.Command, p.MaxCommand, len(p.Hand), len(p.Deck), len(p.Discard))
+	fmt.Fprintf(w, "%s Life %s Command %s   Hand %d  Deck %d  Discard %d\n",
+		paint(sideColor(mine), fmt.Sprintf("%-9s", PlayerName(pid))),
+		paint(theme.Life, fmt.Sprintf("%-3d", p.Life)),
+		paint(theme.Command, fmt.Sprintf("%d/%d", p.Command, p.MaxCommand)),
+		len(p.Hand), len(p.Deck), len(p.Discard))
 }
 
-func rowLines(w io.Writer, g *engine.Game, pid engine.PlayerID, row engine.Row) {
-	label := fmt.Sprintf("  %-5s │ ", row)
+// bandGap is the empty line between range bands, so it's easy to see which
+// ships are in which band.
+const bandGap = "        │"
+
+func rowLines(w io.Writer, g *engine.Game, pid engine.PlayerID, row engine.Row, mine bool) {
+	label := "  " + paint(theme.Heading, fmt.Sprintf("%-5s", row)) + " │ "
 	blank := "        │ "
 	var ships []*engine.CardInstance
 	for _, id := range g.Players[pid].Board {
@@ -80,27 +97,33 @@ func rowLines(w io.Writer, g *engine.Game, pid engine.PlayerID, row engine.Row) 
 		if i > 0 {
 			label = blank
 		}
-		fmt.Fprintln(w, label+shipSummary(s))
+		fmt.Fprintln(w, label+shipSummary(s, mine))
 		if ws := weaponList(s); ws != "" {
 			fmt.Fprintln(w, blank+"    "+ws)
 		}
 	}
 }
 
-// shipSummary is one line of current ship stats and status.
-func shipSummary(s *engine.CardInstance) string {
+// shipSummary is one line of current ship stats and status. mine says
+// whether the ship belongs to the player looking at the board.
+func shipSummary(s *engine.CardInstance, mine bool) string {
 	d := s.Def
 	var b strings.Builder
-	fmt.Fprintf(&b, "#%-3d %-20s hull %d/%d  armor %d  shield %d/%d", s.ID, d.Name, s.Hull, d.Hull, s.Armor(), s.Shield, d.Shield)
+	fmt.Fprintf(&b, "#%-3d %s %s  %s  %s",
+		s.ID,
+		paint(sideColor(mine), fmt.Sprintf("%-20s", d.Name)),
+		paint(hullColor(s.Hull, d.Hull), fmt.Sprintf("hull %d/%d", s.Hull, d.Hull)),
+		paint(theme.Armor, fmt.Sprintf("armor %d", s.Armor())),
+		paint(theme.Shield, fmt.Sprintf("shield %d/%d", s.Shield, d.Shield)))
 	if d.ShieldRegen > 0 {
-		fmt.Fprintf(&b, " (+%d)", d.ShieldRegen)
+		b.WriteString(paint(theme.Shield, fmt.Sprintf(" (+%d)", d.ShieldRegen)))
 	}
-	fmt.Fprintf(&b, "  supplies %d/%d", s.Supplies, d.Supplies)
+	b.WriteString("  " + paint(theme.Supplies, fmt.Sprintf("supplies %d/%d", s.Supplies, d.Supplies)))
 	if s.JustDeployed {
-		b.WriteString("  [just deployed]")
+		b.WriteString("  " + paint(theme.Note, "[just deployed]"))
 	}
 	if s.Moving != nil {
-		fmt.Fprintf(&b, "  [→ %s in %d]", s.Moving.To, s.Moving.TurnsLeft)
+		b.WriteString("  " + paint(theme.Note, fmt.Sprintf("[→ %s in %d]", s.Moving.To, s.Moving.TurnsLeft)))
 	}
 	return b.String()
 }
@@ -111,7 +134,7 @@ func weaponList(s *engine.CardInstance) string {
 	for i, wd := range s.Def.Weapons {
 		p := fmt.Sprintf("%d) %s", i+1, weaponStats(wd))
 		if i < len(s.Fired) && s.Fired[i] {
-			p += " [fired]"
+			p += " " + paint(theme.Note, "[fired]")
 		}
 		parts = append(parts, p)
 	}
@@ -119,9 +142,11 @@ func weaponList(s *engine.CardInstance) string {
 }
 
 func weaponStats(w engine.WeaponDef) string {
-	s := fmt.Sprintf("%s %d dmg, range %d-%d", w.Name, w.Damage, w.MinRange, w.MaxRange)
+	s := fmt.Sprintf("%s %s, %s", w.Name,
+		paint(theme.Damage, fmt.Sprintf("%d dmg", w.Damage)),
+		paint(theme.Range, fmt.Sprintf("range %d-%d", w.MinRange, w.MaxRange)))
 	if w.SupplyCost > 0 {
-		s += fmt.Sprintf(", %d sup", w.SupplyCost)
+		s += ", " + paint(theme.Supplies, fmt.Sprintf("%d sup", w.SupplyCost))
 	}
 	return s
 }
@@ -135,11 +160,13 @@ func Hand(w io.Writer, g *engine.Game, pid engine.PlayerID) {
 	}
 	for i, id := range p.Hand {
 		d := g.Cards[id].Def
-		mark := " "
+		mark, name := " ", paint(theme.Own, fmt.Sprintf("%-20s", d.Name))
 		if d.Cost > p.Command {
 			mark = "x" // can't afford it this turn
+			name = paint(theme.Note, fmt.Sprintf("%-20s", d.Name))
 		}
-		fmt.Fprintf(w, " %s[%d] %-20s %2d cmd  %-5s  %s\n", mark, i+1, d.Name, d.Cost, d.Type, cardBrief(d))
+		fmt.Fprintf(w, " %s[%d] %s %s  %-5s  %s\n", mark, i+1, name,
+			paint(theme.Command, fmt.Sprintf("%2d cmd", d.Cost)), d.Type, cardBrief(d))
 	}
 }
 
@@ -147,7 +174,11 @@ func cardBrief(d *engine.CardDef) string {
 	if d.Type != engine.TypeShip {
 		return d.Text
 	}
-	s := fmt.Sprintf("hull %d, armor %d, shield %d, supplies %d", d.Hull, d.Armor, d.Shield, d.Supplies)
+	s := fmt.Sprintf("%s, %s, %s, %s",
+		paint(theme.Hull, fmt.Sprintf("hull %d", d.Hull)),
+		paint(theme.Armor, fmt.Sprintf("armor %d", d.Armor)),
+		paint(theme.Shield, fmt.Sprintf("shield %d", d.Shield)),
+		paint(theme.Supplies, fmt.Sprintf("supplies %d", d.Supplies)))
 	for _, w := range d.Weapons {
 		s += " | " + weaponStats(w)
 	}
@@ -163,13 +194,17 @@ func CardInfo(w io.Writer, g *engine.Game, id engine.InstanceID) {
 		fmt.Fprintf(w, "  %s\n", d.Text)
 	}
 	if d.Type == engine.TypeShip {
-		fmt.Fprintf(w, "  hull %d, armor %d, shield %d (+%d per turn), supplies %d\n", d.Hull, d.Armor, d.Shield, d.ShieldRegen, d.Supplies)
+		fmt.Fprintf(w, "  %s, %s, %s, %s\n",
+			paint(theme.Hull, fmt.Sprintf("hull %d", d.Hull)),
+			paint(theme.Armor, fmt.Sprintf("armor %d", d.Armor)),
+			paint(theme.Shield, fmt.Sprintf("shield %d (+%d per turn)", d.Shield, d.ShieldRegen)),
+			paint(theme.Supplies, fmt.Sprintf("supplies %d", d.Supplies)))
 		fmt.Fprintf(w, "  moving one row costs %d supplies and takes %d turn(s)\n", d.MoveCost, d.MoveTurns)
 		for i, wd := range d.Weapons {
 			fmt.Fprintf(w, "  weapon %d: %s\n", i+1, weaponStats(wd))
 		}
 		if c.Zone == engine.ZoneBoard {
-			fmt.Fprintf(w, "  now: %s row, %s\n", c.Row, shipSummary(c))
+			fmt.Fprintf(w, "  now: %s row, %s\n", c.Row, shipSummary(c, c.Owner == g.Active))
 		}
 	}
 }
@@ -181,9 +216,11 @@ func Prompt(w io.Writer, g *engine.Game, ch *engine.Choice) {
 		extra := ""
 		if t.Kind == engine.TargetShip {
 			s := g.Cards[t.Card]
-			extra = fmt.Sprintf("  (%s's %s row, hull %d/%d, shield %d)", PlayerName(s.Owner), s.Row, s.Hull, s.Def.Hull, s.Shield)
+			extra = fmt.Sprintf("  (%s's %s row, %s, %s)", PlayerName(s.Owner), s.Row,
+				paint(hullColor(s.Hull, s.Def.Hull), fmt.Sprintf("hull %d/%d", s.Hull, s.Def.Hull)),
+				paint(theme.Shield, fmt.Sprintf("shield %d", s.Shield)))
 		} else {
-			extra = fmt.Sprintf("  (life %d)", g.Players[t.Player].Life)
+			extra = "  (" + paint(theme.Life, fmt.Sprintf("life %d", g.Players[t.Player].Life)) + ")"
 		}
 		fmt.Fprintf(w, "  %d) %s%s\n", i+1, TargetName(g, t), extra)
 	}
@@ -202,6 +239,8 @@ func filterWords(f engine.ChooseFilter) string {
 		return "an enemy ship"
 	case engine.ChooseFriendlyShip:
 		return "one of your ships"
+	case engine.ChooseFriendly:
+		return "one of your ships or yourself"
 	}
 	return string(f)
 }
@@ -218,9 +257,13 @@ func Events(w io.Writer, g *engine.Game, evs []engine.Event) {
 func describe(g *engine.Game, ev engine.Event) string {
 	switch ev.Type {
 	case engine.EvTurnStarted:
-		return fmt.Sprintf("── %s's turn begins ──", PlayerName(ev.Player))
+		return paint(theme.Heading, fmt.Sprintf("── %s's turn begins ──", PlayerName(ev.Player)))
 	case engine.EvCardDrawn:
-		return fmt.Sprintf("%s draws %s", PlayerName(ev.Player), g.Cards[ev.Card].Def.Name)
+		c, ok := g.Cards[ev.Card]
+		if !ok { // the opponent's draw, which the server keeps secret
+			return fmt.Sprintf("%s draws a card", PlayerName(ev.Player))
+		}
+		return fmt.Sprintf("%s draws %s", PlayerName(ev.Player), c.Def.Name)
 	case engine.EvDeckEmpty:
 		return fmt.Sprintf("%s's deck is empty: no card drawn", PlayerName(ev.Player))
 	case engine.EvCardPlayed:
@@ -234,30 +277,30 @@ func describe(g *engine.Game, ev engine.Event) string {
 		w := g.Cards[ev.Card].Def.Weapons[ev.Weapon]
 		return fmt.Sprintf("%s fires %s at %s", CardName(g, ev.Card), w.Name, TargetName(g, ev.Target))
 	case engine.EvShieldHit:
-		return fmt.Sprintf("   %s: shields absorb %d", TargetName(g, ev.Target), ev.Amount)
+		return fmt.Sprintf("   %s: %s", TargetName(g, ev.Target), paint(theme.Shield, fmt.Sprintf("shields absorb %d", ev.Amount)))
 	case engine.EvArmorBlocked:
-		return fmt.Sprintf("   %s: armor blocks %d", TargetName(g, ev.Target), ev.Amount)
+		return fmt.Sprintf("   %s: %s", TargetName(g, ev.Target), paint(theme.Armor, fmt.Sprintf("armor blocks %d", ev.Amount)))
 	case engine.EvHullHit:
-		return fmt.Sprintf("   %s: %d hull damage", TargetName(g, ev.Target), ev.Amount)
+		return fmt.Sprintf("   %s: %s", TargetName(g, ev.Target), paint(theme.Damage, fmt.Sprintf("%d hull damage", ev.Amount)))
 	case engine.EvPlayerHit:
-		return fmt.Sprintf("   %s takes %d damage", TargetName(g, ev.Target), ev.Amount)
+		return fmt.Sprintf("   %s takes %s", TargetName(g, ev.Target), paint(theme.Damage, fmt.Sprintf("%d damage", ev.Amount)))
 	case engine.EvLifeGained:
-		return fmt.Sprintf("%s gains %d life", PlayerName(ev.Player), ev.Amount)
+		return fmt.Sprintf("%s gains %s", PlayerName(ev.Player), paint(theme.Life, fmt.Sprintf("%d life", ev.Amount)))
 	case engine.EvResupplied:
-		return fmt.Sprintf("   %s: +%d supplies", CardName(g, ev.Card), ev.Amount)
+		return fmt.Sprintf("   %s: %s", CardName(g, ev.Card), paint(theme.Supplies, fmt.Sprintf("+%d supplies", ev.Amount)))
 	case engine.EvShieldsUp:
-		return fmt.Sprintf("   %s: +%d shields", CardName(g, ev.Card), ev.Amount)
+		return fmt.Sprintf("   %s: %s", CardName(g, ev.Card), paint(theme.Shield, fmt.Sprintf("+%d shields", ev.Amount)))
 	case engine.EvMoveOrdered:
 		return fmt.Sprintf("%s starts moving to %s (arrives in %d turn(s))", CardName(g, ev.Card), ev.Row, ev.Amount)
 	case engine.EvShipArrived:
 		return fmt.Sprintf("%s arrives in %s", CardName(g, ev.Card), ev.Row)
 	case engine.EvShipDestroyed:
-		return fmt.Sprintf("*** %s is destroyed ***", CardName(g, ev.Card))
+		return paint(theme.Destroyed, fmt.Sprintf("*** %s is destroyed ***", CardName(g, ev.Card)))
 	case engine.EvGameOver:
 		if ev.Amount == 1 {
-			return "*** GAME OVER: both fleets fall. It's a draw. ***"
+			return paint(theme.Destroyed, "*** GAME OVER: both fleets fall. It's a draw. ***")
 		}
-		return fmt.Sprintf("*** GAME OVER: %s wins! ***", PlayerName(ev.Player))
+		return paint(theme.Destroyed, fmt.Sprintf("*** GAME OVER: %s wins! ***", PlayerName(ev.Player)))
 	}
 	return string(ev.Type)
 }

@@ -36,19 +36,20 @@ const (
 	ChooseEnemy        ChooseFilter = "enemy"         // an enemy ship or the enemy player
 	ChooseEnemyShip    ChooseFilter = "enemy_ship"    // an enemy ship
 	ChooseFriendlyShip ChooseFilter = "friendly_ship" // one of your own ships
+	ChooseFriendly     ChooseFilter = "friendly"      // one of your own ships or yourself
 )
 
 var chooseFilters = map[ChooseFilter]bool{
 	ChooseAny: true, ChooseShip: true, ChooseEnemy: true,
-	ChooseEnemyShip: true, ChooseFriendlyShip: true,
+	ChooseEnemyShip: true, ChooseFriendlyShip: true, ChooseFriendly: true,
 }
 
 // Choice is a question the engine is waiting on.
 type Choice struct {
-	Player  PlayerID     // who has to answer (not always the active player)
-	Source  InstanceID   // the card that's asking
-	Filter  ChooseFilter // what kind of thing is being picked
-	Options []Target     // the legal answers; Choose picks one by index
+	Player  PlayerID     `json:"player"`  // who has to answer (not always the active player)
+	Source  InstanceID   `json:"source"`  // the card that's asking
+	Filter  ChooseFilter `json:"filter"`  // what kind of thing is being picked
+	Options []Target     `json:"options"` // the legal answers; Choose picks one by index
 }
 
 var (
@@ -88,10 +89,10 @@ func (a Choose) execute(g *Game) []Event {
 
 // choiceOptions lists every legal answer for filter, from chooser's point
 // of view. The order is fixed (enemy player, enemy ships, own player, own
-// ships) so option numbers are the same for every client.
+// ships, leaving out whatever the filter doesn't allow) so option numbers are the same for every client.
 func (g *Game) choiceOptions(filter ChooseFilter, chooser PlayerID) []Target {
 	enemy := chooser.Opponent()
-	var players, enemyShips, ownShips bool
+	var players, enemyShips, ownShips, self bool
 	switch filter {
 	case ChooseAny:
 		players, enemyShips, ownShips = true, true, true
@@ -103,6 +104,8 @@ func (g *Game) choiceOptions(filter ChooseFilter, chooser PlayerID) []Target {
 		enemyShips = true
 	case ChooseFriendlyShip:
 		ownShips = true
+	case ChooseFriendly:
+		self, ownShips = true, true
 	}
 	var out []Target
 	if players || filter == ChooseEnemy {
@@ -111,7 +114,7 @@ func (g *Game) choiceOptions(filter ChooseFilter, chooser PlayerID) []Target {
 	if enemyShips {
 		out = append(out, shipTargets(g.Players[enemy].Board)...)
 	}
-	if players {
+	if players || self {
 		out = append(out, PlayerTarget(chooser))
 	}
 	if ownShips {

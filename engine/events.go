@@ -45,12 +45,14 @@ const (
 //	ChoiceMade     Player (who chose), Card (the card that asked), Target (the pick)
 //
 // The UI animates these; triggers listen for them.
+//
+// The json tags are how events travel to network clients.
 type Event struct {
-	Type   EventType
-	Player PlayerID
-	Card   InstanceID
-	Target Target
-	Row    Row
-	Weapon int
-	Amount int
+	Type   EventType  `json:"type"`
+	Player PlayerID   `json:"player"`
+	Card   InstanceID `json:"card,omitempty"`
+	Target Target     `json:"target"`
+	Row    Row        `json:"row,omitempty"`
+	Weapon int        `json:"weapon,omitempty"`
+	Amount int        `json:"amount,omitempty"`
 }

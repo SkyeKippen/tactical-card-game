@@ -5,6 +5,8 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"sort"
+	"strings"
 )
 
 //go:embed decks.json
@@ -65,4 +67,23 @@ func Decks() (map[string]Deck, error) {
 		out[d.ID] = d
 	}
 	return out, nil
+}
+
+// DeckList looks up a prebuilt deck by id and expands it for
+// engine.NewGame. The error lists the decks that do exist.
+func DeckList(id string) ([]string, error) {
+	decks, err := Decks()
+	if err != nil {
+		return nil, err
+	}
+	d, ok := decks[id]
+	if !ok {
+		var names []string
+		for n := range decks {
+			names = append(names, n)
+		}
+		sort.Strings(names)
+		return nil, fmt.Errorf("no deck %q (have: %s)", id, strings.Join(names, ", "))
+	}
+	return d.List(), nil
 }

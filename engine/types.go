@@ -68,8 +68,8 @@ func Distance(a, b Row) int { return int(a) + int(b) - 1 }
 // Transit is a move order in progress. The ship stays (and fights) in its
 // current row until TurnsLeft reaches 0, then arrives in To.
 type Transit struct {
-	To        Row
-	TurnsLeft int
+	To        Row `json:"to"`
+	TurnsLeft int `json:"turnsLeft"`
 }
 
 // ---- Cards in play --------------------------------------------------------
@@ -123,9 +123,9 @@ const (
 
 // Target is something an effect or weapon can be aimed at.
 type Target struct {
-	Kind   TargetKind
-	Player PlayerID   // used when Kind == TargetPlayer
-	Card   InstanceID // used when Kind == TargetShip
+	Kind   TargetKind `json:"kind"`
+	Player PlayerID   `json:"player"`         // used when Kind == TargetPlayer
+	Card   InstanceID `json:"card,omitempty"` // used when Kind == TargetShip
 }
 
 func PlayerTarget(p PlayerID) Target { return Target{Kind: TargetPlayer, Player: p} }

@@ -68,9 +68,9 @@
     "name": "Torpedo Salvo",
     "type": "order",
     "cost": 2,
-    "text": "Deal 4 damage to any target.",
+    "text": "Deal 4 damage to an enemy ship.",
     "triggers": [
-      { "on": "Played", "choose": "any", "effects": [ { "type": "DealDamage", "amount": 4, "target": "chosen" } ] }
+      { "on": "Played", "choose": "enemy_ship", "effects": [ { "type": "DealDamage", "amount": 4, "target": "chosen" } ] }
     ]
   },
   {
@@ -78,9 +78,9 @@
     "name": "Emergency Resupply",
     "type": "order",
     "cost": 1,
-    "text": "Restore 4 supplies and 2 shields to a ship. Draw a card.",
+    "text": "Restore 4 supplies and 2 shields to one of your ships. Draw a card.",
     "triggers": [
-      { "on": "Played", "choose": "ship", "effects": [
+      { "on": "Played", "choose": "friendly_ship", "effects": [
         { "type": "Resupply", "amount": 4, "target": "chosen" },
         { "type": "RestoreShields", "amount": 2, "target": "chosen" },
         { "type": "Draw", "amount": 1 }
