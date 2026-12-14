@@ -1,14 +1,17 @@
 FLEET COMMANDER
 ===============
 
-Linux:   open a terminal in this folder and run  ./install.sh
-         It installs into a new fleet-commander-linux folder next to this
-         one. No password, nothing else to install, and nothing outside that
-         folder. Start the game with  fleet-commander-linux/fleet-commander
-         This unpacked folder can be deleted afterwards. To remove the game,
-         delete fleet-commander-linux.
-         Want it in your app menu too? Use  ./install.sh --menu  instead
-         (then remove with fleet-commander-linux/uninstall.sh).
+Linux:   open a terminal where you unpacked this and run
+             ./fleet-commander/install.sh
+         That's all. It installs any libraries the game needs that your
+         system is missing (asking for your password only if it has to),
+         installs the game into a new fleet-commander-linux folder, tidies
+         away the unpacked files and the .tar.gz, and starts the game.
+         Next time, start it with  fleet-commander-linux/fleet-commander
+         To remove the game, delete fleet-commander-linux.
+         Options: --menu (add it to your app menu; then remove with
+         fleet-commander-linux/uninstall.sh), --keep (don't tidy up),
+         --no-launch (don't start the game).
 Windows: double-click "Fleet Commander.exe". (Windows may warn that it
          doesn't recognise the program: choose "More info", "Run anyway".)
 

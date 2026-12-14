@@ -11,6 +11,10 @@ here, commit, and tag the commit (`git tag v0.4.0`, then `git push --tags`).
 ## Unreleased
 
 - Starter deck doubled to 40 cards (every count x2, same mix).
+- Linux install.sh is now the only step: it installs missing system
+  libraries (dnf/apt/pacman/zypper, password only if something is missing),
+  installs the game, deletes the unpacked folder and the downloaded .tar.gz,
+  then starts the game. `--keep` and `--no-launch` turn off the last two.
 
 ## v0.3.0 (2026-12-14)
 

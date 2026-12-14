@@ -83,7 +83,7 @@ Building it needs Go, a C compiler and the X11/OpenGL headers, because Ebitengin
 ./scripts/setup-dev.sh
 ```
 
-### Sharing the game (players install nothing)
+### Sharing the game (one script for players)
 
 Those packages are only needed to *build*. The finished game needs nothing but libX11, which every Linux desktop has (OpenGL is loaded at runtime from the graphics driver), so players never need Go or the headers:
 
@@ -92,7 +92,7 @@ Those packages are only needed to *build*. The finished game needs nothing but l
 FLEET_SERVER=wss://game.example.com/play ./scripts/build.sh # same, with your server filled in for players
 ```
 
-- `dist/fleet-commander-v0.3.0-linux-amd64.tar.gz`: unpack and run `./install.sh`. It creates a `fleet-commander-linux` folder next to the unpacked one and installs the game there (no sudo). Everything stays in that folder, saved settings included, so deleting it removes the game; run it from a terminal with `fleet-commander-linux/fleet-commander`. `./install.sh --menu` also adds an app-menu entry and icon (in `~/.local/share`; `fleet-commander-linux/uninstall.sh` then removes those too).
+- `dist/fleet-commander-v0.3.0-linux-amd64.tar.gz`: unpack and run `./fleet-commander/install.sh`. That one script installs any missing system libraries (libX11, OpenGL and a few X11 extensions; it uses dnf, apt, pacman or zypper and only asks for a password when something is missing), installs the game into a `fleet-commander-linux` folder next to the unpacked one, deletes the unpacked folder and any `fleet-commander-v*-linux-amd64.tar.gz` next to it, then starts the game. Everything stays in `fleet-commander-linux`, saved settings included, so deleting it removes the game; start it later with `fleet-commander-linux/fleet-commander`. Running a newer `install.sh` updates it and keeps the settings. Options: `--menu` also adds an app-menu entry and icon (in `~/.local/share`; `fleet-commander-linux/uninstall.sh` then removes those too), `--keep` skips the clean-up, `--no-launch` installs without starting the game.
 - `dist/fleet-commander-v0.3.0-linux-amd64`: the same Linux game as a bare binary, for testing. Run it straight from `dist/` (`./dist/fleet-commander-v0.3.0-linux-amd64 -practice`), nothing to unpack or install.
 - `dist/fleet-commander-v0.3.0-windows-amd64.zip`: one `.exe`, no installer needed (Windows SmartScreen may ask "Run anyway" since it isn't signed). Built without cgo, so it cross-compiles from Linux.
 - `dist/fleet-commander-server-v0.3.0-linux-amd64`: the server as a single file with no dependencies, for the home server.
