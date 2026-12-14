@@ -14,10 +14,13 @@ netclient/ connects to the server and reconnects if the line drops (shared by al
 cmd/hotseat/  the terminal hotseat game (two players, one keyboard)
 cmd/server/   the game server
 cmd/client/   the terminal client for online play
-client/    Ebitengine UI                          (milestone 4, placeholder)
+cmd/holo/     the graphical client (the holo-table)
+scripts/      setup-dev.sh (install build tools), build.sh (make player packages in dist/)
+packaging/    what goes into the player packages: install.sh, uninstall.sh, icon, PLAYERS.txt
+client/    the holo-table client, built on Ebitengine (see client/doc.go for a file map)
 ```
 
-Run the tests with `go test ./...`.
+Run the tests with `go test ./...`. The `client` tests need a display (they load Ebitengine); on a headless machine use `xvfb-run go test ./...`.
 
 ## Play it (hotseat)
 
@@ -56,6 +59,49 @@ The first two clients in a room play each other (`-room` picks the room, default
 If a connection drops, the client reconnects by itself and carries on. The other player sees a notice; the seat is kept for 10 minutes after both players are gone.
 
 Server flags: `-addr :9000` (port), `-seed 42` (same shuffle every game), `-deck1`/`-deck2`. Client flags: `-server`, `-room`, `-name`, plus the hotseat's `-colors`, `-nocolor`, `-noclear`.
+
+## The holo-table client (graphical)
+
+```
+go run ./cmd/holo                                   # connect screen; type the server, room and your callsign
+go run ./cmd/holo -server wss://game.example.com/play # prefill the server (a TLS address through Caddy)
+go run ./cmd/holo -practice                         # no server: you play both fleets on one screen
+go run ./cmd/holo -demo                             # practice game that starts mid-battle, ships already out
+```
+
+The battle sits on a tilted holo-table: the enemy fleet on the left, yours on the right, rows as columns (enemy Rear | Mid | Close || your Close | Mid | Rear). Your fleet, the selected ship, your hand and End Turn are down the right edge.
+
+- **Fire:** click one of your ships, pick a weapon on the right (or press 1-4). The enemy columns it can reach light up amber with their distance; click a lit ship (or the enemy fleet box, when the weapon reaches their flagship) to fire.
+- **Play a card:** click it in your hand. Ships then ask for a row: your columns with room say DEPLOY HERE. Orders play straight away; if they need a target, the options glow and you click one.
+- **Move:** select a ship, press MOVE, click an adjacent row.
+- **Cancel:** right-click or Esc (first leaves deploy/move, then clears the selection).
+
+Building it needs Go, a C compiler and the X11/OpenGL headers, because Ebitengine compiles against them. One command installs all of that on Fedora, Ubuntu/Debian, Arch or openSUSE (it asks for your password once):
+
+```
+./scripts/setup-dev.sh
+```
+
+### Sharing the game (players install nothing)
+
+Those packages are only needed to *build*. The finished game needs nothing but libX11, which every Linux desktop has (OpenGL is loaded at runtime from the graphics driver), so players never need Go or the headers:
+
+```
+./scripts/build.sh                                          # makes dist/
+FLEET_SERVER=wss://game.example.com/play ./scripts/build.sh # same, with your server filled in for players
+```
+
+- `dist/fleet-commander-linux-amd64.tar.gz`: unpack and run `./install.sh`. It creates a `fleet-commander-linux` folder next to the unpacked one and installs the game there (no sudo). Everything stays in that folder, saved settings included, so deleting it removes the game; run it from a terminal with `fleet-commander-linux/fleet-commander`. `./install.sh --menu` also adds an app-menu entry and icon (in `~/.local/share`; `fleet-commander-linux/uninstall.sh` then removes those too).
+- `dist/fleet-commander-windows-amd64.zip`: one `.exe`, no installer needed (Windows SmartScreen may ask "Run anyway" since it isn't signed). Built without cgo, so it cross-compiles from Linux.
+- `dist/fleet-commander-server-linux-amd64`: the server as a single file with no dependencies, for the home server.
+
+The connect screen remembers the last server, room and callsign in `settings.json`: next to the game if a `settings.json` is already there (the installed copy has one, which keeps it self-contained), otherwise in `~/.config/fleet-commander/`. Command-line flags still win.
+
+How it draws: the table is drawn flat into an off-screen image (twice the size, so text stays crisp), then a Kage shader (`client/holo.kage`) draws that image onto the screen as if tipped back 25° and seen in perspective, adding the edge glow, scanlines and a slow light sweep. Mouse clicks go through the same maths backwards (`Projection.Unproject`), so all hit-testing happens on the flat table where every slot is a plain rectangle. The window is laid out at 1440×900 and scales to whatever size the window is.
+
+Animations (`client/anim.go`): each update from the server is played as a short timeline built from its events. Shots fly (lasers flash, cannons fire tracers, missiles and torpedoes arc), then shields ring, armor sparks, hulls flash red and damage numbers rise; destroyed ships stay as wrecks until they explode, and big hits make the hologram glitch and the table shake. The board switches to the new view at the moment the first hit lands, and ships slide into their new slots. Clicks wait until the result has landed. Effects are drawn on a separate transparent layer that the shader adds on top of the table, so they tilt with it. Set `HOLO_DEBUG=1` to print every effect as it starts.
+
+Fonts: Rajdhani and IBM Plex Mono, both under the SIL Open Font License (licence texts in `client/assets/fonts/`).
 
 ### How online play works
 
@@ -163,5 +209,5 @@ When the engine reaches the question it stops and sets `Game.Pending` (who must 
 1. ~~Engine + sample cards + tests~~ (now with rows, range bands, layered defenses, supplies, delayed movement)
 2. ~~Terminal hotseat to play-test the rules~~ (with pause-and-ask choices)
 3. ~~WebSocket server + terminal clients, per-player views (hide the opponent's hand)~~
-4. Ebitengine client
+4. Ebitengine client: holo-table board, connect screen, fire/deploy/move/choose by clicking (in progress: animations, combat log panel, polish)
 5. Grow the card pool

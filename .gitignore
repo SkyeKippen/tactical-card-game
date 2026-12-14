@@ -2,3 +2,4 @@
 *.test
 *.out
 .idea/workspace.xml
+/dist/

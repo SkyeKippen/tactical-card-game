@@ -1,0 +1,91 @@
+//kage:unit pixels
+
+// The holo-table shader. For every screen pixel it works out which point
+// of the flat table image lies under it (the same maths as
+// Projection.Unproject in projection.go), samples the table there, and
+// adds the hologram touches: a soft glow around the edge, faint scanlines
+// and a slow sweep of light down the table.
+
+package main
+
+var Center vec2    // screen position of the pivot
+var Pivot vec2     // table point the tilt turns around
+var TableSize vec2 // flat table size, in table pixels
+var Dist float
+var Sin float
+var Cos float
+var Scale float
+var SS float  // the table image is SS times bigger than TableSize
+var Glow vec3 // edge glow colour
+var Time float
+var Glitch float // 0..1: how hard the hologram is "glitching" (big hits)
+
+// sample0 reads the table image (source 0) at table point t with
+// bilinear filtering; sample1 does the same for the effects layer.
+func sample0(t vec2) vec4 {
+	s := t*SS - 0.5
+	f := fract(s)
+	b := floor(s) + 0.5 + imageSrc0Origin()
+	a := mix(imageSrc0At(b), imageSrc0At(b+vec2(1, 0)), f.x)
+	c := mix(imageSrc0At(b+vec2(0, 1)), imageSrc0At(b+vec2(1, 1)), f.x)
+	return mix(a, c, f.y)
+}
+
+func sample1(t vec2) vec4 {
+	s := t*SS - 0.5
+	f := fract(s)
+	// (imageSrc1At takes positions in source 0's coordinates and converts
+	// them itself, so this uses imageSrc0Origin on purpose.)
+	b := floor(s) + 0.5 + imageSrc0Origin()
+	a := mix(imageSrc1At(b), imageSrc1At(b+vec2(1, 0)), f.x)
+	c := mix(imageSrc1At(b+vec2(0, 1)), imageSrc1At(b+vec2(1, 1)), f.x)
+	return mix(a, c, f.y)
+}
+
+// hash gives a repeatable pseudo-random number in 0..1.
+func hash(x float) float {
+	return fract(sin(x*12.9898) * 43758.5453)
+}
+
+func Fragment(dstPos vec4, srcPos vec2, color vec4) vec4 {
+	p := (dstPos.xy - Center) / Scale
+	k := p.y / Dist
+	den := Cos + k*Sin
+	if den <= 0.000001 {
+		return vec4(0)
+	}
+	v := k * Dist / den
+	u := p.x * (Dist - v*Sin) / Dist
+	t := vec2(u, v) + Pivot
+
+	// Glitch: some thin horizontal bands of the hologram jump sideways for
+	// a moment, changing which bands about 20 times a second.
+	if Glitch > 0 {
+		band := floor(dstPos.y / 5)
+		frame := floor(Time * 20)
+		if hash(band+frame*7.3) > 1-0.22*Glitch {
+			t.x += (hash(band*3.1+frame) - 0.5) * 26 * Glitch
+		}
+	}
+
+	// Outside the table: only the glow.
+	out := max(max(-t, t-TableSize), vec2(0))
+	d := length(out)
+	if d > 0 {
+		g := 0.28 * exp(-d/10.0)
+		return vec4(Glow*g, g)
+	}
+
+	clr := sample0(t)
+	// The effects layer is added on top, like light.
+	fx := sample1(t)
+	clr = vec4(clr.rgb+fx.rgb, min(1, clr.a+fx.a))
+
+	// Scanlines (on the screen, so they stay level) and a slow light sweep
+	// travelling from the far edge of the table to the near one.
+	scan := 0.9 + 0.1*step(1.0, mod(dstPos.y, 3.0))
+	sweep := fract(t.y/TableSize.y - Time*0.07)
+	band := exp(-pow((sweep-0.5)*14.0, 2.0)) * 0.06
+	clr.rgb = clr.rgb*scan + Glow*band*clr.a
+	return clr
+}

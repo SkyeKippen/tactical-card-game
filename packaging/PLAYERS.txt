@@ -1,0 +1,29 @@
+FLEET COMMANDER
+===============
+
+Linux:   open a terminal in this folder and run  ./install.sh
+         It installs into a new fleet-commander-linux folder next to this
+         one. No password, nothing else to install, and nothing outside that
+         folder. Start the game with  fleet-commander-linux/fleet-commander
+         This unpacked folder can be deleted afterwards. To remove the game,
+         delete fleet-commander-linux.
+         Want it in your app menu too? Use  ./install.sh --menu  instead
+         (then remove with fleet-commander-linux/uninstall.sh).
+Windows: double-click "Fleet Commander.exe". (Windows may warn that it
+         doesn't recognise the program: choose "More info", "Run anyway".)
+
+Playing online: on the connect screen, type the server address you were
+given, a room name (you and your opponent type the same one) and your
+callsign, then CONNECT. The game remembers them for next time (in
+settings.json in the game's folder).
+
+PRACTICE starts a game on your own screen where you play both fleets.
+
+Controls
+  Click one of your ships, pick a weapon on the right (or press 1-4):
+  the enemy ships in range light up. Click one to fire.
+  Click a card in your hand to play it; ships then ask for a row.
+  MOVE sends the selected ship to the next row over.
+  Right-click or Esc cancels.
+
+Fonts: Rajdhani and IBM Plex Mono, SIL Open Font License.
