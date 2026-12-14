@@ -6,10 +6,14 @@
       { "card": "picket_corvette",      "count": 4 },
       { "card": "strike_frigate",       "count": 3 },
       { "card": "artillery_battleship", "count": 2 },
-      { "card": "supply_tender",        "count": 2 },
-      { "card": "fireship",             "count": 3 },
-      { "card": "torpedo_salvo",        "count": 3 },
-      { "card": "emergency_resupply",   "count": 3 }
+      { "card": "supply_tender",        "count": 1 },
+      { "card": "fireship",             "count": 2 },
+      { "card": "torpedo_salvo",        "count": 2 },
+      { "card": "emergency_resupply",   "count": 2 },
+      { "card": "shield_overcharge",    "count": 1 },
+      { "card": "emp",                  "count": 1 },
+      { "card": "anti_shield_torpedo",  "count": 1 },
+      { "card": "anti_armor_torpedo",   "count": 1 }
     ]
   }
 ]

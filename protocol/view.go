@@ -56,6 +56,12 @@ type CardView struct {
 	Moving       *engine.Transit   `json:"moving,omitempty"`
 	JustDeployed bool              `json:"justDeployed,omitempty"`
 	Fired        []bool            `json:"fired,omitempty"`
+
+	// Temporary card effects (see engine.CardInstance).
+	OverchargeUntil int `json:"overchargeUntil,omitempty"`
+	DisabledUntil   int `json:"disabledUntil,omitempty"`
+	ArmorCut        int `json:"armorCut,omitempty"`
+	ArmorCutUntil   int `json:"armorCutUntil,omitempty"`
 }
 
 // NewView builds what viewer may see of g.
@@ -76,7 +82,9 @@ func NewView(g *engine.Game, viewer engine.PlayerID) *View {
 				ID: c.ID, Def: c.Def.ID, Owner: c.Owner, Zone: c.Zone,
 				Row: c.Row, Hull: c.Hull, Shield: c.Shield, Supplies: c.Supplies,
 				Moving: copyTransit(c.Moving), JustDeployed: c.JustDeployed,
-				Fired: append([]bool(nil), c.Fired...),
+				Fired:           append([]bool(nil), c.Fired...),
+				OverchargeUntil: c.OverchargeUntil, DisabledUntil: c.DisabledUntil,
+				ArmorCut: c.ArmorCut, ArmorCutUntil: c.ArmorCutUntil,
 			})
 		}
 	}
@@ -141,7 +149,9 @@ func (v *View) Game(defs map[string]*engine.CardDef) (*engine.Game, error) {
 			ID: cv.ID, Def: def, Owner: cv.Owner, Zone: cv.Zone,
 			Row: cv.Row, Hull: cv.Hull, Shield: cv.Shield, Supplies: cv.Supplies,
 			Moving: copyTransit(cv.Moving), JustDeployed: cv.JustDeployed,
-			Fired: append([]bool(nil), cv.Fired...),
+			Fired:           append([]bool(nil), cv.Fired...),
+			OverchargeUntil: cv.OverchargeUntil, DisabledUntil: cv.DisabledUntil,
+			ArmorCut: cv.ArmorCut, ArmorCutUntil: cv.ArmorCutUntil,
 		}
 	}
 	for pid, pv := range v.Players {

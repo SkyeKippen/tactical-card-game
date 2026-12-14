@@ -89,12 +89,24 @@ type CardInstance struct {
 	Moving       *Transit // nil if not moving
 	JustDeployed bool     // can't fire on the turn it arrives
 	Fired        []bool   // Fired[i]: weapon i has fired this turn
+
+	// Temporary effects from order cards. Each is active while Game.Turn
+	// is at most its value (0 = not active) and wears off at the start of
+	// the turn after that (see Game.expireEffects). Played on your turn
+	// with "1 turn", that's the rest of your turn and the enemy's next one.
+	OverchargeUntil int // shields may be above max; back to max when it ends
+	DisabledUntil   int // can't fire, move or intercept
+	ArmorCut        int // armor taken off by an effect (see Armor)
+	ArmorCutUntil   int
 }
+
+// Disabled reports whether the ship is knocked out (by an EMP).
+func (c *CardInstance) Disabled() bool { return c.DisabledUntil != 0 }
 
 // Armor is a method, not a field, on purpose: later, continuous effects
 // ("+1 armor while next to a Bulwark") get applied here as modifiers on
 // top of the base value instead of changing the card itself.
-func (c *CardInstance) Armor() int { return c.Def.Armor }
+func (c *CardInstance) Armor() int { return max(0, c.Def.Armor-c.ArmorCut) }
 
 // Player is one side of the table. Zones hold InstanceIDs in order;
 // the end of Deck is the top. A ship's row is stored on the ship, so all

@@ -41,7 +41,7 @@ type CardDef struct {
 	needsTarget bool
 	// playChoices are the choose filters of its Played triggers, so
 	// PlayCard can refuse a card that would have nothing to target.
-	playChoices []ChooseFilter
+	playChoices []chooseAsk
 }
 
 // NeedsTarget reports whether playing this card requires choosing a target.
@@ -68,9 +68,10 @@ func (w WeaponDef) InRange(d int) bool { return d >= w.MinRange && d <= w.MaxRan
 // the controller is asked to pick a target first (see choice.go), and
 // effects use it with "target": "chosen".
 type TriggerDef struct {
-	On      TriggerType  `json:"on"`
-	Choose  ChooseFilter `json:"choose,omitempty"`
-	Effects []EffectSpec `json:"effects"`
+	On       TriggerType  `json:"on"`
+	Choose   ChooseFilter `json:"choose,omitempty"`
+	ChooseIf *ChooseIf    `json:"chooseIf,omitempty"` // extra conditions on ships that can be picked
+	Effects  []EffectSpec `json:"effects"`
 
 	compiled []Effect // built from Effects at load time
 }
@@ -156,10 +157,12 @@ func (d *CardDef) compile() error {
 			return fmt.Errorf("trigger %q targets \"chosen\" but has no \"choose\" filter", t.On)
 		case !usesChosen && t.Choose != "":
 			return fmt.Errorf("trigger %q has a \"choose\" filter but no effect targets \"chosen\"", t.On)
+		case t.ChooseIf != nil && t.Choose == "":
+			return fmt.Errorf("trigger %q has \"chooseIf\" but no \"choose\" filter", t.On)
 		}
 		if t.On == TrigPlayed && t.Choose != "" {
 			d.needsTarget = true
-			d.playChoices = append(d.playChoices, t.Choose)
+			d.playChoices = append(d.playChoices, chooseAsk{t.Choose, t.ChooseIf})
 		}
 	}
 	return nil

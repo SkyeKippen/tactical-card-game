@@ -615,6 +615,43 @@ func (an *Anim) build(m *Model, msg protocol.ServerMsg) *timeline {
 				})
 			}
 
+		case engine.EvOvercharged:
+			// A friendly boost: no torpedo, just a bright double pulse.
+			t := cursor + 0.2
+			firstImpact(t)
+			if r, ok := rectOf(ev.Target.Card); ok {
+				at(t, func(now float64) {
+					an.add(effect{kind: fxPulse, t0: now, dur: 0.9, r: r, col: colWhite})
+					an.add(effect{kind: fxPulse, t0: now + 0.25, dur: 0.9, r: r, col: rgb(0xB8F3FF)})
+				})
+			}
+			number(t, ev.Target, fmt.Sprintf("SHIELDS %d", ev.Amount), rgb(0xB8F3FF))
+			cursor = t
+
+		case engine.EvSuppliesSpent:
+			number(cursor+0.1, ev.Target, fmt.Sprintf("-%d SUP", ev.Amount), colDim)
+
+		case engine.EvDisabled:
+			t := landing(ev)
+			firstImpact(t)
+			if p, ok := aim(ev.Target); ok {
+				at(t, func(now float64) {
+					an.add(effect{kind: fxShieldHit, t0: now, dur: 0.7, a: p, col: rgb(0xC9A7FF)})
+					an.glitch = math.Max(an.glitch, 0.6)
+				})
+			}
+			number(t, ev.Target, "DISABLED", rgb(0xC9A7FF))
+
+		case engine.EvArmorReduced:
+			t := landing(ev)
+			firstImpact(t)
+			if p, ok := aim(ev.Target); ok {
+				at(t, func(now float64) {
+					an.add(effect{kind: fxArmorHit, t0: now, dur: 0.6, a: p, col: colAmber})
+				})
+			}
+			number(t, ev.Target, fmt.Sprintf("ARMOR %d", ev.Amount), colAmber)
+
 		case engine.EvShieldsUp:
 			if r, ok := rectOf(ev.Card); ok {
 				at(cursor, func(now float64) {

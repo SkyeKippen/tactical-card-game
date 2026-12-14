@@ -23,6 +23,10 @@ const (
 	EvDeckEmpty     EventType = "DeckEmpty"
 	EvChoiceMade    EventType = "ChoiceMade"
 	EvIntercepted   EventType = "Intercepted"
+	EvSuppliesSpent EventType = "SuppliesSpent"
+	EvOvercharged   EventType = "Overcharged"
+	EvDisabled      EventType = "Disabled"
+	EvArmorReduced  EventType = "ArmorReduced"
 )
 
 // Event is one thing that happened. Not every field is used by every type:
@@ -45,6 +49,10 @@ const (
 //	DeckEmpty      Player (who tried to draw from an empty deck)
 //	ChoiceMade     Player (who chose), Card (the card that asked), Target (the pick)
 //	Intercepted    Player (defender), Card (the interceptor), Target (what the shot was aimed at)
+//	SuppliesSpent  Card (source), Target (ship), Amount spent
+//	Overcharged    Card (source), Target (ship), Amount (its shields now)
+//	Disabled       Card (source), Target (ship), Amount (turns)
+//	ArmorReduced   Card (source), Target (ship), Amount (its armor now)
 //
 // The UI animates these; triggers listen for them.
 //

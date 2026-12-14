@@ -60,7 +60,7 @@ func (g *Game) collectTriggers(ev Event) {
 				// One shared answer for every effect of this activation, so
 				// "restore supplies and shields to a ship" hits the same ship.
 				ctx.Chosen = new(Target)
-				g.queue = append(g.queue, queuedEffect{ctx: ctx, ask: trig.Choose})
+				g.queue = append(g.queue, queuedEffect{ctx: ctx, ask: trig.Choose, askIf: trig.ChooseIf})
 			}
 			for _, eff := range trig.compiled {
 				g.queue = append(g.queue, queuedEffect{effect: eff, ctx: ctx})

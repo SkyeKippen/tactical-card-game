@@ -61,6 +61,14 @@ func (m *Model) describe(ev engine.Event) string {
 			name = c.Def.Weapons[ev.Weapon].Name
 		}
 		return fmt.Sprintf("%s fires %s at %s", card(ev.Card), name, target(ev.Target))
+	case engine.EvSuppliesSpent:
+		return fmt.Sprintf("   %s: %d supplies spent", target(ev.Target), ev.Amount)
+	case engine.EvOvercharged:
+		return fmt.Sprintf("   %s: shields overcharged to %d", target(ev.Target), ev.Amount)
+	case engine.EvDisabled:
+		return fmt.Sprintf("   %s is disabled", target(ev.Target))
+	case engine.EvArmorReduced:
+		return fmt.Sprintf("   %s: armor cut to %d", target(ev.Target), ev.Amount)
 	case engine.EvIntercepted:
 		whose := "the enemy"
 		if ev.Player == m.Me {

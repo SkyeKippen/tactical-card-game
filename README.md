@@ -149,6 +149,8 @@ At most 4 ships per row.
 
 **Ranged effects.** A `DealDamage` effect can take `"range": N` to only hit enemy ships within N of its own ship (measured from where it died, for "when destroyed"). The Fireship uses `"range": 1`.
 
+**Temporary effects.** Some orders put a timed effect on a ship (Shield Overcharge, EMP, Anti-Armor Torpedo). It lasts while the turn number is at most its `...Until` value, which for "1 turn" means the rest of your turn and the enemy's next one, and `expireEffects` clears it at the start of the turn after. Disabled ships can't fire, move or intercept; an overcharged ship drops back to max shields before regenerating. Order targets can be narrowed with `"chooseIf"` (`minSupplies`, `noShields`, `hasShields`), and a card with no legal target can't be played.
+
 ## How the engine works
 
 Three kinds of thing, kept separate:

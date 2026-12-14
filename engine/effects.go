@@ -63,6 +63,36 @@ var effectRegistry = map[string]effectBuilder{
 		}
 		return resupply{amount: s.Amount, target: s.Target}, nil
 	},
+	"SpendSupplies": func(s EffectSpec) (Effect, error) {
+		if err := needAmountAndTarget(s); err != nil {
+			return nil, err
+		}
+		return shipEffect{s, spendSupplies}, nil
+	},
+	"OverchargeShields": func(s EffectSpec) (Effect, error) { // amount = multiplier of max shields
+		if err := needAmountAndTarget(s); err != nil {
+			return nil, err
+		}
+		return shipEffect{s, overcharge}, nil
+	},
+	"Disable": func(s EffectSpec) (Effect, error) { // amount = turns
+		if err := needAmountAndTarget(s); err != nil {
+			return nil, err
+		}
+		return shipEffect{s, disable}, nil
+	},
+	"DamageShields": func(s EffectSpec) (Effect, error) { // shields only, never hull
+		if err := needAmountAndTarget(s); err != nil {
+			return nil, err
+		}
+		return shipEffect{s, damageShields}, nil
+	},
+	"HalveArmor": func(s EffectSpec) (Effect, error) { // amount = turns
+		if err := needAmountAndTarget(s); err != nil {
+			return nil, err
+		}
+		return shipEffect{s, halveArmor}, nil
+	},
 	"RestoreShields": func(s EffectSpec) (Effect, error) {
 		if err := needAmountAndTarget(s); err != nil {
 			return nil, err
@@ -246,9 +276,73 @@ func (e restoreShields) Resolve(g *Game, ctx EffectContext) []Event {
 // much was actually added.
 func restore(v *int, max, amount int) int {
 	before := *v
+	if before >= max {
+		return 0 // already full (or overcharged above max): leave it alone
+	}
 	*v += amount
 	if *v > max {
 		*v = max
 	}
 	return *v - before
+}
+
+// ---- Ship effects from order cards ---------------------------------------
+
+// shipEffect runs fn on every ship its target word picks (players are
+// skipped). The functions below are the building blocks.
+type shipEffect struct {
+	spec EffectSpec
+	fn   func(g *Game, s *CardInstance, amount int, src InstanceID) []Event
+}
+
+func (e shipEffect) Resolve(g *Game, ctx EffectContext) []Event {
+	var evs []Event
+	for _, t := range resolveTargets(g, e.spec.Target, ctx) {
+		if s := g.ship(t); s != nil {
+			evs = append(evs, e.fn(g, s, e.spec.Amount, ctx.Source)...)
+		}
+	}
+	return evs
+}
+
+func spendSupplies(g *Game, s *CardInstance, amount int, src InstanceID) []Event {
+	n := min(amount, s.Supplies)
+	if n <= 0 {
+		return nil
+	}
+	s.Supplies -= n
+	return []Event{{Type: EvSuppliesSpent, Card: src, Target: ShipTarget(s.ID), Amount: n}}
+}
+
+// overcharge sets shields to amount × max until the start of its owner's
+// next turn, when they drop back to max.
+func overcharge(g *Game, s *CardInstance, amount int, src InstanceID) []Event {
+	s.Shield = max(s.Shield, s.Def.Shield*amount)
+	s.OverchargeUntil = g.Turn + 1
+	return []Event{{Type: EvOvercharged, Card: src, Target: ShipTarget(s.ID), Amount: s.Shield}}
+}
+
+// disable knocks a ship out for the rest of this turn and its owner's
+// next amount turns' worth (amount 1 = through the enemy's next turn).
+func disable(g *Game, s *CardInstance, amount int, src InstanceID) []Event {
+	s.DisabledUntil = max(s.DisabledUntil, g.Turn+amount)
+	return []Event{{Type: EvDisabled, Card: src, Target: ShipTarget(s.ID), Amount: amount}}
+}
+
+// damageShields takes amount off shields and nothing off the hull.
+func damageShields(g *Game, s *CardInstance, amount int, src InstanceID) []Event {
+	n := min(amount, s.Shield)
+	if n <= 0 {
+		return nil
+	}
+	s.Shield -= n
+	return []Event{{Type: EvShieldHit, Card: src, Target: ShipTarget(s.ID), Amount: n}}
+}
+
+// halveArmor removes half the ship's armor, rounded up (3 -> 1, 1 -> 0),
+// for amount turns. Doesn't stack: a second one just restarts the timer.
+func halveArmor(g *Game, s *CardInstance, amount int, src InstanceID) []Event {
+	s.ArmorCut = (s.Def.Armor + 1) / 2
+	s.ArmorCutUntil = g.Turn + amount
+	return []Event{{Type: EvArmorReduced, Card: src, Target: ShipTarget(s.ID), Amount: s.Armor()}}
 }

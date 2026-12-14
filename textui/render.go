@@ -122,6 +122,15 @@ func shipSummary(s *engine.CardInstance, mine bool) string {
 	if s.JustDeployed {
 		b.WriteString("  " + paint(theme.Note, "[just deployed]"))
 	}
+	if s.Disabled() {
+		b.WriteString("  " + paint(theme.Note, "[DISABLED]"))
+	}
+	if s.OverchargeUntil != 0 {
+		b.WriteString("  " + paint(theme.Note, "[overcharged]"))
+	}
+	if s.ArmorCut > 0 {
+		b.WriteString("  " + paint(theme.Note, fmt.Sprintf("[armor -%d]", s.ArmorCut)))
+	}
 	if s.Moving != nil {
 		b.WriteString("  " + paint(theme.Note, fmt.Sprintf("[→ %s in %d]", s.Moving.To, s.Moving.TurnsLeft)))
 	}
@@ -279,6 +288,14 @@ func describe(g *engine.Game, ev engine.Event) string {
 	case engine.EvWeaponFired:
 		w := g.Cards[ev.Card].Def.Weapons[ev.Weapon]
 		return fmt.Sprintf("%s fires %s at %s", CardName(g, ev.Card), w.Name, TargetName(g, ev.Target))
+	case engine.EvSuppliesSpent:
+		return fmt.Sprintf("   %s: %d supplies spent", TargetName(g, ev.Target), ev.Amount)
+	case engine.EvOvercharged:
+		return fmt.Sprintf("   %s: shields overcharged to %d", TargetName(g, ev.Target), ev.Amount)
+	case engine.EvDisabled:
+		return fmt.Sprintf("   %s is disabled", TargetName(g, ev.Target))
+	case engine.EvArmorReduced:
+		return fmt.Sprintf("   %s: armor cut to %d", TargetName(g, ev.Target), ev.Amount)
 	case engine.EvIntercepted:
 		return fmt.Sprintf("   shot down by %s!", CardName(g, ev.Card))
 	case engine.EvShieldHit:

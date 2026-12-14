@@ -86,5 +86,54 @@
         { "type": "Draw", "amount": 1 }
       ] }
     ]
+  },
+  {
+    "id": "shield_overcharge",
+    "name": "Shield Overcharge",
+    "type": "order",
+    "cost": 2,
+    "text": "Spend 2 supplies from one of your ships to double its max shields until your next turn.",
+    "triggers": [
+      { "on": "Played", "choose": "friendly_ship", "chooseIf": { "minSupplies": 2, "hasShields": true }, "effects": [
+        { "type": "SpendSupplies", "amount": 2, "target": "chosen" },
+        { "type": "OverchargeShields", "amount": 2, "target": "chosen" }
+      ] }
+    ]
+  },
+  {
+    "id": "emp",
+    "name": "EMP",
+    "type": "order",
+    "cost": 3,
+    "text": "Disable an enemy ship whose shields are down: it can't fire, move or intercept until the end of its next turn.",
+    "triggers": [
+      { "on": "Played", "choose": "enemy_ship", "chooseIf": { "noShields": true }, "effects": [
+        { "type": "Disable", "amount": 1, "target": "chosen" }
+      ] }
+    ]
+  },
+  {
+    "id": "anti_shield_torpedo",
+    "name": "Anti-Shield Torpedo",
+    "type": "order",
+    "cost": 2,
+    "text": "Deal 8 damage to an enemy ship's shields. It can't touch the hull.",
+    "triggers": [
+      { "on": "Played", "choose": "enemy_ship", "effects": [
+        { "type": "DamageShields", "amount": 8, "target": "chosen" }
+      ] }
+    ]
+  },
+  {
+    "id": "anti_armor_torpedo",
+    "name": "Anti-Armor Torpedo",
+    "type": "order",
+    "cost": 2,
+    "text": "Strip half of an enemy ship's armor (rounded up) until your next turn.",
+    "triggers": [
+      { "on": "Played", "choose": "enemy_ship", "effects": [
+        { "type": "HalveArmor", "amount": 1, "target": "chosen" }
+      ] }
+    ]
   }
 ]

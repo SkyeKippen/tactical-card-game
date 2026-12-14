@@ -245,7 +245,11 @@ func (m *Model) drawShip(c Canvas, r Rect, s *engine.CardInstance, hovered bool)
 	if s.Def.Shield > 0 {
 		sb := Rect{bar.X, bar.Y + 8, bar.W, 3}
 		c.Fill(sb, rgba(0xFFFFFF, 0.07))
-		c.Fill(Rect{sb.X, sb.Y, sb.W * float64(s.Shield) / float64(s.Def.Shield), sb.H}, rgba(0xB8F3FF, 0.85))
+		sh := rgba(0xB8F3FF, 0.85)
+		if s.OverchargeUntil != 0 {
+			sh = colWhite
+		}
+		c.Fill(Rect{sb.X, sb.Y, sb.W * min(1, float64(s.Shield)/float64(s.Def.Shield)), sb.H}, sh)
 	}
 
 	stats := fmt.Sprintf("HL %d/%d SH %d AR %d", s.Hull, s.Def.Hull, s.Shield, s.Armor())
@@ -260,11 +264,17 @@ func (m *Model) drawShip(c Canvas, r Rect, s *engine.CardInstance, hovered bool)
 		if mine {
 			statusInk = colCyan
 		}
+	case s.Disabled():
+		status, statusInk = "DISABLED", rgb(0xC9A7FF)
 	case s.Moving != nil:
 		status = fmt.Sprintf("MOVING → %s · %dT", rowWord(s.Moving.To), s.Moving.TurnsLeft)
 		statusInk = ink
 	case s.JustDeployed:
 		status = "DEPLOYING"
+	case s.OverchargeUntil != 0:
+		status, statusInk = "OVERCHARGED", colWhite
+	case s.ArmorCut > 0:
+		status, statusInk = "ARMOR CUT", colAmber
 	}
 	c.Text(status, mono(10.5), r.CX(), r.Y+114, Center, statusInk)
 }

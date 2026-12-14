@@ -83,6 +83,12 @@ func (a *App) closeUpRect() (Rect, bool) {
 
 func closeStatus(s *engine.CardInstance) string {
 	switch {
+	case s.Disabled():
+		return "DISABLED · NO FIRE, MOVE OR INTERCEPT"
+	case s.OverchargeUntil != 0:
+		return "OVERCHARGED · ENDS ITS NEXT TURN"
+	case s.ArmorCut > 0:
+		return fmt.Sprintf("ARMOR CUT BY %d · BACK NEXT TURN", s.ArmorCut)
 	case s.Def.Intercept > 0 && s.Moving == nil && !s.JustDeployed:
 		return fmt.Sprintf("POINT DEFENSE · %d%% VS MISSILES", s.Def.Intercept)
 	case s.Moving != nil:

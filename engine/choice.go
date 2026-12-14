@@ -44,6 +44,29 @@ var chooseFilters = map[ChooseFilter]bool{
 	ChooseEnemyShip: true, ChooseFriendlyShip: true, ChooseFriendly: true,
 }
 
+// ChooseIf narrows which ships a choice may pick, written as "chooseIf"
+// next to "choose":
+//
+//	{"choose": "enemy_ship", "chooseIf": {"noShields": true}, ...}
+//
+// Players aren't ships, so a choice with conditions never offers them.
+type ChooseIf struct {
+	MinSupplies int  `json:"minSupplies,omitempty"` // the ship has at least this many supplies
+	NoShields   bool `json:"noShields,omitempty"`   // the ship's shields are down (0)
+	HasShields  bool `json:"hasShields,omitempty"`  // the ship has shield generators (max shields > 0)
+}
+
+func (c *ChooseIf) ok(s *CardInstance) bool {
+	return c == nil || (s.Supplies >= c.MinSupplies &&
+		(!c.NoShields || s.Shield == 0) && (!c.HasShields || s.Def.Shield > 0))
+}
+
+// chooseAsk is a filter plus its conditions.
+type chooseAsk struct {
+	filter ChooseFilter
+	cond   *ChooseIf
+}
+
 // Choice is a question the engine is waiting on.
 type Choice struct {
 	Player  PlayerID     `json:"player"`  // who has to answer (not always the active player)
@@ -90,7 +113,7 @@ func (a Choose) execute(g *Game) []Event {
 // choiceOptions lists every legal answer for filter, from chooser's point
 // of view. The order is fixed (enemy player, enemy ships, own player, own
 // ships, leaving out whatever the filter doesn't allow) so option numbers are the same for every client.
-func (g *Game) choiceOptions(filter ChooseFilter, chooser PlayerID) []Target {
+func (g *Game) choiceOptions(filter ChooseFilter, cond *ChooseIf, chooser PlayerID) []Target {
 	enemy := chooser.Opponent()
 	var players, enemyShips, ownShips, self bool
 	switch filter {
@@ -107,18 +130,30 @@ func (g *Game) choiceOptions(filter ChooseFilter, chooser PlayerID) []Target {
 	case ChooseFriendly:
 		self, ownShips = true, true
 	}
+	if cond != nil {
+		players, self = false, false
+	}
+	ships := func(ids []InstanceID) []Target {
+		var out []Target
+		for _, id := range ids {
+			if cond.ok(g.Cards[id]) {
+				out = append(out, ShipTarget(id))
+			}
+		}
+		return out
+	}
 	var out []Target
-	if (players || filter == ChooseEnemy) && g.AdmiralExposed(enemy) {
+	if (players || (filter == ChooseEnemy && cond == nil)) && g.AdmiralExposed(enemy) {
 		out = append(out, PlayerTarget(enemy)) // screened while they have ships
 	}
 	if enemyShips {
-		out = append(out, shipTargets(g.Players[enemy].Board)...)
+		out = append(out, ships(g.Players[enemy].Board)...)
 	}
 	if players || self {
 		out = append(out, PlayerTarget(chooser))
 	}
 	if ownShips {
-		out = append(out, shipTargets(g.Players[chooser].Board)...)
+		out = append(out, ships(g.Players[chooser].Board)...)
 	}
 	return out
 }

@@ -101,7 +101,7 @@ func (m *Model) myShip(id engine.InstanceID) *engine.CardInstance {
 }
 
 func (m *Model) canFire(s *engine.CardInstance, w int) bool {
-	if w < 0 || w >= len(s.Def.Weapons) || s.JustDeployed {
+	if w < 0 || w >= len(s.Def.Weapons) || s.JustDeployed || s.Disabled() {
 		return false
 	}
 	if w < len(s.Fired) && s.Fired[w] {
@@ -113,6 +113,8 @@ func (m *Model) canFire(s *engine.CardInstance, w int) bool {
 // WeaponState says why a weapon can or can't fire, for its button.
 func (m *Model) WeaponState(s *engine.CardInstance, w int) (ready bool, why string) {
 	switch {
+	case s.Disabled():
+		return false, "DISABLED"
 	case s.JustDeployed:
 		return false, "DEPLOYING"
 	case w < len(s.Fired) && s.Fired[w]:
@@ -235,13 +237,13 @@ func (m *Model) anyTarget() bool {
 // Playable reports whether a hand card can be played now.
 func (m *Model) Playable(id engine.InstanceID) bool {
 	c := m.G.Cards[id]
-	return m.MyTurn() && c != nil && c.Def.Cost <= m.G.Players[m.Me].Command
+	return m.MyTurn() && c != nil && c.Def.Cost <= m.G.Players[m.Me].Command && m.G.HasTargets(c.Def, m.Me)
 }
 
 // CanMove reports whether the selected ship could be ordered to move.
 func (m *Model) CanMove() bool {
 	s := m.Selected()
-	return m.MyTurn() && s != nil && s.Moving == nil && s.Supplies >= s.Def.MoveCost
+	return m.MyTurn() && s != nil && s.Moving == nil && !s.Disabled() && s.Supplies >= s.Def.MoveCost
 }
 
 // Hint is a one-line prompt telling the player what they can do now.

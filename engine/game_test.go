@@ -603,3 +603,89 @@ func TestInterception(t *testing.T) {
 		t.Errorf("stopped %.1f%% of missiles, want about 43.75%%", 100*f)
 	}
 }
+
+// The order-card effects: overcharge, EMP, anti-shield and anti-armor.
+func TestStatusOrders(t *testing.T) {
+	defs, err := LoadCards(strings.NewReader(`[
+	  {"id":"ship","name":"Ship","type":"ship","cost":1,"hull":10,"armor":3,"shield":4,"shieldRegen":1,"supplies":4,
+	   "moveTurns":1,"moveCost":1,"intercept":100,
+	   "weapons":[{"name":"Gun","damage":5,"minRange":1,"maxRange":5}]},
+	  {"id":"launcher","name":"Launcher","type":"ship","cost":1,"hull":5,
+	   "weapons":[{"name":"Missile","damage":3,"minRange":1,"maxRange":5,"interceptable":true}]},
+	  {"id":"overcharge","name":"Overcharge","type":"order","cost":2,"triggers":[{"on":"Played","choose":"friendly_ship",
+	   "chooseIf":{"minSupplies":2,"hasShields":true},"effects":[
+	   {"type":"SpendSupplies","amount":2,"target":"chosen"},{"type":"OverchargeShields","amount":2,"target":"chosen"}]}]},
+	  {"id":"emp","name":"EMP","type":"order","cost":3,"triggers":[{"on":"Played","choose":"enemy_ship",
+	   "chooseIf":{"noShields":true},"effects":[{"type":"Disable","amount":1,"target":"chosen"}]}]},
+	  {"id":"antishield","name":"AS","type":"order","cost":2,"triggers":[{"on":"Played","choose":"enemy_ship",
+	   "effects":[{"type":"DamageShields","amount":8,"target":"chosen"}]}]},
+	  {"id":"antiarmor","name":"AA","type":"order","cost":2,"triggers":[{"on":"Played","choose":"enemy_ship",
+	   "effects":[{"type":"HalveArmor","amount":1,"target":"chosen"}]}]}]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := setup(t)
+	g.defs = defs
+	mine := g.ship(0, "ship", RowMid)
+	enemy := g.ship(1, "ship", RowMid)
+	play := func(pid PlayerID, id string, target InstanceID) {
+		t.Helper()
+		c := g.hand(pid, id)
+		g.Players[pid].Command = MaxCommand
+		g.apply(PlayCard{Player: pid, Card: c})
+		g.choose(pid, ShipTarget(target))
+	}
+
+	// Overcharge: 2 supplies for double shields, until our next turn.
+	play(0, "overcharge", mine)
+	if s := g.Cards[mine]; s.Shield != 8 || s.Supplies != 2 {
+		t.Fatalf("overcharged shield/supplies = %d/%d, want 8/2", s.Shield, s.Supplies)
+	}
+	g.Cards[mine].Supplies = 1
+	c := g.hand(0, "overcharge")
+	_, err = g.Apply(PlayCard{Player: 0, Card: c})
+	expectErr(t, "overcharge without 2 supplies", err, ErrNoTargets)
+	g.move(c, ZoneDiscard)
+
+	// EMP needs the shields down first.
+	empCard := g.hand(0, "emp")
+	_, err = g.Apply(PlayCard{Player: 0, Card: empCard})
+	expectErr(t, "EMP on shielded ship", err, ErrNoTargets)
+	g.move(empCard, ZoneDiscard)
+	play(0, "antishield", enemy)
+	if s := g.Cards[enemy]; s.Shield != 0 || s.Hull != 10 {
+		t.Fatalf("anti-shield: shield/hull = %d/%d, want 0/10", s.Shield, s.Hull)
+	}
+	play(0, "emp", enemy)
+	if !g.Cards[enemy].Disabled() {
+		t.Fatal("EMP should disable")
+	}
+	// Disabled: doesn't intercept (it has 100%), can't fire or move on its turn.
+	launcher := g.ship(0, "launcher", RowMid)
+	if evs := g.apply(Fire{Player: 0, Ship: launcher, Weapon: 0, Target: ShipTarget(enemy)}); hasEvent(evs, EvIntercepted) {
+		t.Error("a disabled ship shouldn't intercept")
+	}
+
+	// Anti-armor: 3 armor loses 2 (half, rounded up).
+	play(0, "antiarmor", enemy)
+	if a := g.Cards[enemy].Armor(); a != 1 {
+		t.Fatalf("armor = %d, want 1", a)
+	}
+
+	g.apply(EndTurn{Player: 0}) // enemy's turn
+	if s := g.Cards[mine]; s.Shield != 8 {
+		t.Errorf("overcharge should last through the enemy turn, shield = %d", s.Shield)
+	}
+	_, err = g.Apply(Fire{Player: 1, Ship: enemy, Weapon: 0, Target: ShipTarget(mine)})
+	expectErr(t, "disabled ship firing", err, ErrDisabled)
+	_, err = g.Apply(Move{Player: 1, Ship: enemy, To: RowRear})
+	expectErr(t, "disabled ship moving", err, ErrDisabled)
+
+	g.apply(EndTurn{Player: 1}) // our turn again: everything wears off
+	if s := g.Cards[mine]; s.Shield != 4 || s.OverchargeUntil != 0 {
+		t.Errorf("overcharge should end at max 4, got %d", s.Shield)
+	}
+	if s := g.Cards[enemy]; s.Disabled() || s.Armor() != 3 {
+		t.Errorf("enemy disabled=%v armor=%d, want recovered", s.Disabled(), s.Armor())
+	}
+}

@@ -49,6 +49,7 @@ type queuedEffect struct {
 	effect Effect
 	ctx    EffectContext
 	ask    ChooseFilter
+	askIf  *ChooseIf
 }
 
 // NewGame sets up a match. decks holds card IDs for each player. The seed
@@ -130,7 +131,7 @@ func (g *Game) settle(pending []Event) ([]Event, error) {
 		next := g.queue[0]
 		g.queue = g.queue[1:]
 		if next.ask != "" {
-			opts := g.choiceOptions(next.ask, next.ctx.Controller)
+			opts := g.choiceOptions(next.ask, next.askIf, next.ctx.Controller)
 			if len(opts) == 0 {
 				// Nothing legal to pick: the answer stays TargetNone, so
 				// effects aimed at "chosen" fizzle. Others still happen.
@@ -195,6 +196,7 @@ func (g *Game) checkState() []Event {
 func (g *Game) startTurn() []Event {
 	g.Active = g.Active.Opponent()
 	g.Turn++
+	g.expireEffects()
 	p := g.Players[g.Active]
 	if p.MaxCommand < MaxCommand {
 		p.MaxCommand++
@@ -261,6 +263,7 @@ func (g *Game) move(id InstanceID, to Zone) {
 	}
 	if c.Zone == ZoneBoard {
 		c.Row, c.Moving, c.Fired, c.JustDeployed = RowNone, nil, nil, false
+		c.OverchargeUntil, c.DisabledUntil, c.ArmorCut, c.ArmorCutUntil = 0, 0, 0, 0
 		c.Hull, c.Shield, c.Supplies = 0, 0, 0
 	}
 	c.Zone = to
@@ -318,4 +321,25 @@ func (g *Game) draw(pid PlayerID, n int) []Event {
 // A card could also react to it with a trigger on EvDeckEmpty.
 func (g *Game) outOfCards(pid PlayerID) []Event {
 	return []Event{{Type: EvDeckEmpty, Player: pid}}
+}
+
+// expireEffects ends every temporary card effect whose last turn has
+// passed, on both sides. It runs first thing in a new turn, so an
+// overcharged ship is back to its max before its shields regenerate.
+func (g *Game) expireEffects() {
+	for _, p := range g.Players {
+		for _, id := range p.Board {
+			s := g.Cards[id]
+			if s.OverchargeUntil != 0 && g.Turn > s.OverchargeUntil {
+				s.OverchargeUntil = 0
+				s.Shield = min(s.Shield, s.Def.Shield)
+			}
+			if s.DisabledUntil != 0 && g.Turn > s.DisabledUntil {
+				s.DisabledUntil = 0
+			}
+			if s.ArmorCutUntil != 0 && g.Turn > s.ArmorCutUntil {
+				s.ArmorCut, s.ArmorCutUntil = 0, 0
+			}
+		}
+	}
 }

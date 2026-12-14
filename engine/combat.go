@@ -46,7 +46,11 @@ func (g *Game) WeaponReaches(s *CardInstance, w int, d int) bool {
 // missile always has some chance to get through.
 func (g *Game) intercept(defender PlayerID) InstanceID {
 	for _, id := range g.Players[defender].Board {
-		if pct := g.Cards[id].Def.Intercept; pct > 0 && g.rng.Intn(100) < pct {
+		s := g.Cards[id]
+		if s.Disabled() {
+			continue // an EMP'd ship can't shoot anything down
+		}
+		if pct := s.Def.Intercept; pct > 0 && g.rng.Intn(100) < pct {
 			return id
 		}
 	}
@@ -58,7 +62,9 @@ func (g *Game) intercept(defender PlayerID) InstanceID {
 func (g *Game) InterceptChance(pid PlayerID) float64 {
 	through := 1.0
 	for _, id := range g.Players[pid].Board {
-		through *= 1 - float64(g.Cards[id].Def.Intercept)/100
+		if s := g.Cards[id]; !s.Disabled() {
+			through *= 1 - float64(s.Def.Intercept)/100
+		}
 	}
 	return 1 - through
 }

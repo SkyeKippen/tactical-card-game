@@ -28,6 +28,7 @@ var (
 	ErrOutOfRange       = errors.New("target is outside that weapon's range")
 	ErrAdmiralScreened  = errors.New("the enemy Admiral can't be attacked while they still have ships on the field")
 	ErrAlreadyMoving    = errors.New("that ship is already moving")
+	ErrDisabled         = errors.New("that ship is disabled this turn")
 	ErrBadMove          = errors.New("ships move one row at a time")
 )
 
@@ -75,12 +76,23 @@ func (a PlayCard) validate(g *Game) error {
 	}
 	// Don't let a card be wasted: if it will ask for a target, there has
 	// to be at least one legal option right now.
-	for _, f := range c.Def.playChoices {
-		if len(g.choiceOptions(f, a.Player)) == 0 {
+	for _, q := range c.Def.playChoices {
+		if len(g.choiceOptions(q.filter, q.cond, a.Player)) == 0 {
 			return ErrNoTargets
 		}
 	}
 	return nil
+}
+
+// HasTargets reports whether card d, played by pid now, would have
+// something to target (always true for cards that don't ask).
+func (g *Game) HasTargets(d *CardDef, pid PlayerID) bool {
+	for _, q := range d.playChoices {
+		if len(g.choiceOptions(q.filter, q.cond, pid)) == 0 {
+			return false
+		}
+	}
+	return true
 }
 
 func (a PlayCard) execute(g *Game) []Event {
@@ -115,6 +127,9 @@ func (a Fire) validate(g *Game) error {
 	}
 	if s.JustDeployed {
 		return ErrJustDeployed
+	}
+	if s.Disabled() {
+		return ErrDisabled
 	}
 	if a.Weapon < 0 || a.Weapon >= len(s.Def.Weapons) {
 		return ErrBadWeapon
@@ -184,6 +199,9 @@ func (a Move) validate(g *Game) error {
 	}
 	if s.Moving != nil {
 		return ErrAlreadyMoving
+	}
+	if s.Disabled() {
+		return ErrDisabled
 	}
 	if !a.To.Valid() || (a.To != s.Row+1 && a.To != s.Row-1) {
 		return ErrBadMove

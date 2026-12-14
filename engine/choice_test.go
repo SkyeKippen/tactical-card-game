@@ -154,7 +154,7 @@ func TestChooseFilters(t *testing.T) {
 		ChooseEnemy: {ShipTarget(theirs)},
 	}
 	for f, want := range screened {
-		got := g.choiceOptions(f, 0)
+		got := g.choiceOptions(f, nil, 0)
 		if len(got) != len(want) || got[0] != want[0] {
 			t.Errorf("%s with enemy ships: got %+v, want %+v", f, got, want)
 		}
@@ -165,7 +165,7 @@ func TestChooseFilters(t *testing.T) {
 	cases[ChooseEnemy] = []Target{them}
 	cases[ChooseEnemyShip] = nil
 	for f, want := range cases {
-		got := g.choiceOptions(f, 0)
+		got := g.choiceOptions(f, nil, 0)
 		if len(got) != len(want) {
 			t.Errorf("%s: got %+v, want %+v", f, got, want)
 			continue

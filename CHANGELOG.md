@@ -8,6 +8,25 @@ together; otherwise both sides are warned that the rules may differ.
 The number lives in `version/VERSION`. To release: change it, add a section
 here, commit, and tag the commit (`git tag v0.3.0`, then `git push --tags`).
 
+## Unreleased
+
+### New cards
+- Shield Overcharge (2): spend 2 supplies from one of your ships to double
+  its max shields until your next turn.
+- EMP (3): an enemy ship with its shields down can't fire, move or intercept
+  until the end of its next turn.
+- Anti-Shield Torpedo (2): 8 damage to an enemy ship's shields, none to hull.
+- Anti-Armor Torpedo (2): strips half an enemy ship's armor (rounded up)
+  until your next turn.
+- Starter deck: one of each new card, in place of one Supply Tender, Fireship,
+  Torpedo Salvo and Emergency Resupply (still 20 cards).
+
+### Engine
+- Temporary ship effects that wear off by turn, "chooseIf" conditions on
+  targets (minSupplies, noShields, hasShields), new effects SpendSupplies,
+  OverchargeShields, Disable, DamageShields and HalveArmor.
+- Restoring shields no longer pulls an overcharged ship back down to max.
+
 ## v0.2.0 (2026-12-14)
 
 The holo-table client (milestone 4) and the first round of rule changes.
