@@ -396,6 +396,9 @@ func (m *Model) ClickMove() {
 	}
 	if m.CanMove() {
 		m.Mode, m.Card = ModeMove, 0
+		if m.Inspect == m.Sel {
+			m.Inspect = 0 // picking a row: the close-up would be in the way
+		}
 	}
 }
 

@@ -278,3 +278,19 @@ func TestCloseUpOpensForEitherSide(t *testing.T) {
 		t.Fatal("second Esc should clear the selection")
 	}
 }
+
+func TestMoveHidesCloseUp(t *testing.T) {
+	_, m := battle(t)
+	for _, id := range m.G.Players[m.Me].Board {
+		m.ClickShip(id)
+		if !m.CanMove() {
+			continue
+		}
+		m.ClickMove()
+		if m.Mode != ModeMove || m.Inspect != 0 {
+			t.Fatal("MOVE should hide the close-up")
+		}
+		return
+	}
+	t.Skip("no ship can move")
+}
