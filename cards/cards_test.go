@@ -40,8 +40,8 @@ func TestDecksLoad(t *testing.T) {
 	if !ok {
 		t.Fatal("no starter deck")
 	}
-	if n := len(starter.List()); n != 20 {
-		t.Errorf("starter deck has %d cards, want 20", n)
+	if n := len(starter.List()); n != 40 {
+		t.Errorf("starter deck has %d cards, want 40", n)
 	}
 }
 
@@ -50,8 +50,8 @@ func TestDeckList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(list) != 20 {
-		t.Errorf("starter has %d cards, want 20", len(list))
+	if len(list) != 40 {
+		t.Errorf("starter has %d cards, want 40", len(list))
 	}
 	if _, err := DeckList("nope"); err == nil || !strings.Contains(err.Error(), "have: starter") {
 		t.Errorf("unknown deck error should list the decks: %v", err)

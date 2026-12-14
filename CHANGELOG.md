@@ -8,6 +8,10 @@ together; otherwise both sides are warned that the rules may differ.
 The number lives in `version/VERSION`. To release: change it, add a section
 here, commit, and tag the commit (`git tag v0.4.0`, then `git push --tags`).
 
+## Unreleased
+
+- Starter deck doubled to 40 cards (every count x2, same mix).
+
 ## v0.3.0 (2026-12-14)
 
 ### New cards
