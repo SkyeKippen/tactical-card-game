@@ -204,8 +204,13 @@ func (a *App) drawCloseUp(c Canvas) {
 		if wp.Interceptable {
 			line += " · MISSILE"
 		}
-		c.Text(Fit(line, mono(13), w-60), mono(13), x, y+25, Left, colSoft)
-		if mine && i < len(s.Fired) && s.Fired[i] {
+		fired := mine && i < len(s.Fired) && s.Fired[i]
+		room := w
+		if fired {
+			room -= 60
+		}
+		c.Text(Fit(line, mono(13), room), mono(13), x, y+25, Left, colSoft)
+		if fired {
 			c.Text("FIRED", mono(13), x+w, y+25, Right, colAmber)
 		}
 		y += 50

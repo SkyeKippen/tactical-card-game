@@ -32,6 +32,7 @@ func TestShotTimeline(t *testing.T) {
 		t.Skip("no armed ship")
 	}
 	m.ClickShip(s.ID)
+	m.ClickWeapon(m.firstWeapon(s))
 	var act *protocol.Action
 	for _, id := range g.Players[m.Me.Opponent()].Board {
 		if m.Targetable(engine.ShipTarget(id)) {

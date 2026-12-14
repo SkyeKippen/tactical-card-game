@@ -77,6 +77,18 @@ func TestRangeHighlightMatchesEngine(t *testing.T) {
 	if m.ClickShip(s.ID) != nil || m.Sel != s.ID {
 		t.Fatal("clicking my ship should select it and send nothing")
 	}
+	if m.SelWeapon() != nil || m.Inspect != s.ID {
+		t.Fatal("selecting a ship should show its close-up with no weapon picked")
+	}
+	m.ClickWeapon(m.firstWeapon(s))
+	if m.Inspect != 0 {
+		t.Fatal("picking a weapon should hide the close-up")
+	}
+	m.ClickShip(s.ID)
+	if m.Inspect != s.ID || m.Sel != s.ID {
+		t.Fatal("clicking the selected ship again should bring the close-up back")
+	}
+	m.ClickWeapon(m.firstWeapon(s))
 	w := s.Def.Weapons[m.Weapon]
 	enemy := m.Me.Opponent()
 	for _, row := range []engine.Row{engine.RowClose, engine.RowMid, engine.RowRear} {
@@ -118,6 +130,7 @@ func TestFireDeployMoveEnd(t *testing.T) {
 	// Fire: select an armed ship, click a lit enemy, the engine takes it.
 	if s := armedShip(m); s != nil {
 		m.ClickShip(s.ID)
+		m.ClickWeapon(m.firstWeapon(s))
 		for _, id := range g.Players[m.Me.Opponent()].Board {
 			if m.Targetable(engine.ShipTarget(id)) {
 				a := m.ClickShip(id)
@@ -257,7 +270,11 @@ func TestCloseUpOpensForEitherSide(t *testing.T) {
 		t.Fatal("clicking your ship should select it and open its close-up")
 	}
 	m.Cancel()
-	if m.Sel != 0 || m.Inspect != 0 {
-		t.Fatal("Esc should clear both")
+	if m.Sel != mine || m.Inspect != 0 {
+		t.Fatal("first Esc should close the close-up and keep the selection")
+	}
+	m.Cancel()
+	if m.Sel != 0 {
+		t.Fatal("second Esc should clear the selection")
 	}
 }

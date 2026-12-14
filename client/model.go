@@ -20,7 +20,7 @@ type Model struct {
 	G    *engine.Game // rebuilt from each view; read-only
 
 	Sel    engine.InstanceID // selected ship of yours (0 = none)
-	Weapon int               // selected weapon of Sel
+	Weapon int               // selected weapon of Sel (-1 = none picked yet)
 	Mode   Mode
 	Card   engine.InstanceID // the hand card being deployed (ModeDeploy)
 
@@ -45,12 +45,12 @@ func (m *Model) SetView(v *protocol.View) error {
 	}
 	m.G, m.Me = g, v.You
 	if s := m.myShip(m.Sel); s == nil {
-		m.Sel, m.Weapon = 0, 0
+		m.Sel, m.Weapon = 0, -1
 		if m.Mode == ModeMove {
 			m.Mode = ModeIdle
 		}
-	} else if m.Weapon >= len(s.Def.Weapons) || !m.canFire(s, m.Weapon) {
-		m.Weapon = m.firstWeapon(s)
+	} else if m.Weapon >= 0 && (m.Weapon >= len(s.Def.Weapons) || !m.canFire(s, m.Weapon)) {
+		m.Weapon = m.firstWeapon(s) // after firing, move on to a weapon that's still ready
 	}
 	if m.Mode == ModeDeploy {
 		if c := m.G.Cards[m.Card]; c == nil || c.Zone != engine.ZoneHand || c.Owner != m.Me {
@@ -137,7 +137,7 @@ func (m *Model) firstWeapon(s *engine.CardInstance) int {
 // Weapon returns the selected weapon, or nil.
 func (m *Model) SelWeapon() *engine.WeaponDef {
 	s := m.Selected()
-	if s == nil || m.Weapon >= len(s.Def.Weapons) {
+	if s == nil || m.Weapon < 0 || m.Weapon >= len(s.Def.Weapons) {
 		return nil
 	}
 	return &s.Def.Weapons[m.Weapon]
@@ -276,6 +276,8 @@ func (m *Model) Hint() string {
 			return fmt.Sprintf("Nothing is in range of %s from here.", m.SelWeapon().Name)
 		}
 		return "Click a highlighted enemy to fire."
+	case m.Selected() != nil && len(m.Selected().Def.Weapons) > 0:
+		return "Pick a weapon on the right (or press 1-4) to aim, or MOVE."
 	case m.Selected() != nil:
 		return "This ship has no weapons."
 	}
@@ -297,11 +299,9 @@ func (m *Model) ClickShip(id engine.InstanceID) *protocol.Action {
 		return &a
 	}
 	if c.Owner == m.Me {
-		if m.Sel == id {
-			m.Sel, m.Inspect = 0, 0 // a second click deselects
-		} else {
-			m.Sel, m.Weapon, m.Inspect = id, m.firstWeapon(c), id
-		}
+		// Selecting a ship (or clicking the selected one again) shows its
+		// close-up with no weapon picked; picking a weapon hides it.
+		m.Sel, m.Weapon, m.Inspect = id, -1, id
 		return nil
 	}
 	// An enemy ship that isn't a target right now: open (or close) its
@@ -379,6 +379,9 @@ func (m *Model) ClickHand(id engine.InstanceID) *protocol.Action {
 func (m *Model) ClickWeapon(i int) {
 	if s := m.Selected(); s != nil && i >= 0 && i < len(s.Def.Weapons) {
 		m.Weapon = i
+		if m.Inspect == s.ID {
+			m.Inspect = 0 // aiming: the close-up would be in the way
+		}
 		if m.Mode == ModeMove {
 			m.Mode = ModeIdle
 		}
@@ -411,8 +414,8 @@ func (m *Model) Cancel() {
 		m.Mode, m.Card = ModeIdle, 0
 		return
 	}
-	if m.Inspect != 0 && m.Inspect != m.Sel {
-		m.Inspect = 0 // close an enemy's close-up, keep your selection
+	if m.Inspect != 0 {
+		m.Inspect = 0 // close the close-up first, keep your selection
 		return
 	}
 	m.Sel, m.Inspect = 0, 0
