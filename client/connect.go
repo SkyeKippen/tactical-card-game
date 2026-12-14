@@ -68,7 +68,7 @@ func repeat(k ebiten.Key) bool {
 }
 
 func (a *App) drawConnect(screen *ebiten.Image) {
-	c := Canvas{Dst: screen, S: 1}
+	c := a.canvas(screen)
 	// A faint grid behind everything, like the table.
 	for x := 0.0; x < ScreenW; x += 40 {
 		c.Line(x, 0, x, ScreenH, 1, rgba(0x5FE3FF, 0.05))

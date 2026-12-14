@@ -77,16 +77,31 @@ func main() {
 		os.Exit(1)
 	}
 
-	// 1440×900 is the layout size; the window starts at the largest size
-	// that fits the monitor and can be resized freely (the picture scales).
-	w, h := client.ScreenW, client.ScreenH
+	// The window opens at 1920×1080 and can be resized up to 2560×1440
+	// (or the size of the screen, if that's smaller). The picture is drawn
+	// at the window's real resolution, so text stays sharp at any size. On
+	// a 1080p screen (or smaller) it opens maximised instead, since a
+	// 1920×1080 window plus its title bar wouldn't fit.
+	const defW, defH, maxW, maxH = 1920, 1080, 2560, 1440
+	w, h := defW, defH
+	limW, limH := maxW, maxH
+	maximise := false
 	if mw, mh := ebiten.Monitor().Size(); mw > 0 && mh > 0 {
-		k := min(1, 0.92*float64(mw)/float64(w), 0.88*float64(mh)/float64(h))
-		w, h = int(float64(w)*k), int(float64(h)*k)
+		limW, limH = min(maxW, mw), min(maxH, mh)
+		if mw <= defW || mh <= defH {
+			// 1080p screen or smaller: as big as fits, keeping 16:9.
+			k := min(1, 0.95*float64(mw)/defW, 0.92*float64(mh)/defH)
+			w, h = int(defW*k), int(defH*k)
+			maximise = true
+		}
 	}
 	ebiten.SetWindowSize(w, h)
+	ebiten.SetWindowSizeLimits(800, 450, limW, limH)
 	ebiten.SetWindowTitle("Fleet Commander · Holo-table")
 	ebiten.SetWindowResizingMode(ebiten.WindowResizingModeEnabled)
+	if maximise {
+		ebiten.MaximizeWindow() // needs resizing turned on first
+	}
 	if err := ebiten.RunGame(app); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		os.Exit(1)

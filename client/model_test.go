@@ -237,3 +237,27 @@ func TestChoiceOptionsAreClickable(t *testing.T) {
 		t.Error("the choice should be answered")
 	}
 }
+
+func TestCloseUpOpensForEitherSide(t *testing.T) {
+	_, m := battle(t)
+	mine := m.G.Players[m.Me].Board[0]
+	enemy := m.G.Players[m.Me.Opponent()].Board[0]
+
+	m.ClickShip(enemy)
+	if got := m.Inspected(0); got == nil || got.ID != enemy {
+		t.Fatal("clicking an enemy ship should open its close-up")
+	}
+	m.ClickShip(enemy)
+	if m.Inspected(0) != nil {
+		t.Fatal("a second click should close it")
+	}
+
+	m.ClickShip(mine)
+	if got := m.Inspected(0); got == nil || got.ID != mine || m.Sel != mine {
+		t.Fatal("clicking your ship should select it and open its close-up")
+	}
+	m.Cancel()
+	if m.Sel != 0 || m.Inspect != 0 {
+		t.Fatal("Esc should clear both")
+	}
+}

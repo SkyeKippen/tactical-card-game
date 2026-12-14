@@ -59,6 +59,11 @@ type App struct {
 	toastT   time.Time
 	start    time.Time
 
+	// The screen: the 1600×900 layout is drawn k times bigger, shifted by
+	// (ox, oy) to centre it (see view). lw×lh is the real window in pixels.
+	k, ox, oy float64
+	lw, lh    int
+
 	frame   int
 	clickAt int
 	mx, my  float64
@@ -96,23 +101,46 @@ func tableProjection() Projection {
 	p := Projection{
 		TableW: TableW, TableH: TableH,
 		Pivot:   [2]float64{TableW / 2, TableH * 0.55},
-		TiltDeg: 25, Dist: 2400, Scale: 0.97,
+		TiltDeg: 25, Dist: 2400, Scale: 1.02,
 	}
-	// Centre it horizontally in 12..1112 and put its far edge at y=100.
+	// Centre it horizontally left of the sidebar and put its far edge at y=96.
 	x0, y0, x1, _ := p.Bounds()
 	p.Center[0] = (12+sideX-20)/2 - (x0+x1)/2
-	p.Center[1] = 100 - y0
+	p.Center[1] = 96 - y0
 	return p
 }
 
-func (a *App) Layout(int, int) (int, int) { return ScreenW, ScreenH }
+// Layout asks for the window's real pixel size, so everything is drawn
+// sharp at whatever size the window is (1080p, 1440p, a HiDPI screen)
+// instead of drawn at 1600×900 and stretched.
+func (a *App) Layout(w, h int) (int, int) {
+	d := ebiten.Monitor().DeviceScaleFactor()
+	a.lw, a.lh = max(1, int(float64(w)*d)), max(1, int(float64(h)*d))
+	return a.lw, a.lh
+}
+
+// view works out the scale and offset that fit the ScreenW×ScreenH layout
+// into a w×h picture, with dark bars at the sides if the shapes differ.
+func (a *App) view(w, h int) {
+	a.k = min(float64(w)/ScreenW, float64(h)/ScreenH)
+	a.ox = (float64(w) - ScreenW*a.k) / 2
+	a.oy = (float64(h) - ScreenH*a.k) / 2
+}
+
+// canvas draws on the screen in layout coordinates.
+func (a *App) canvas(screen *ebiten.Image) Canvas {
+	return Canvas{Dst: screen, S: a.k, OX: a.ox, OY: a.oy}
+}
 
 // ---- Update ---------------------------------------------------------------
 
 func (a *App) Update() error {
 	a.frame++
 	x, y := ebiten.CursorPosition()
-	a.mx, a.my = float64(x), float64(y)
+	if a.k <= 0 {
+		a.view(ScreenW, ScreenH)
+	}
+	a.mx, a.my = (float64(x)-a.ox)/a.k, (float64(y)-a.oy)/a.k // in layout coordinates
 	a.fakeBtn = false
 	if err := a.scripted(); err != nil {
 		return err
@@ -289,6 +317,10 @@ func (a *App) updateGame() {
 	if !a.clicked() {
 		return
 	}
+	if r, ok := a.closeUpRect(); ok && r.Contains(a.mx, a.my) {
+		m.Inspect = 0 // a click on the close-up closes it
+		return
+	}
 	h := m.layoutHUD()
 	if hit, ok := h.hit(m, a.mx, a.my); ok {
 		switch {
@@ -314,7 +346,7 @@ func (a *App) updateGame() {
 			if act := m.ClickColumn(th.Owner, th.Row); act != nil {
 				a.send(act)
 			} else if m.Mode == ModeIdle {
-				m.Sel = 0 // clicking empty space clears the selection
+				m.Sel, m.Inspect = 0, 0 // clicking empty space clears the selection
 			}
 		}
 	}
@@ -331,6 +363,8 @@ func (a *App) hoverShip() engine.InstanceID {
 // ---- Draw -------------------------------------------------------------------
 
 func (a *App) Draw(screen *ebiten.Image) {
+	b := screen.Bounds()
+	a.view(b.Dx(), b.Dy())
 	screen.Fill(colBG)
 	if a.inGame && a.m.G != nil {
 		a.drawGame(screen)
@@ -341,7 +375,7 @@ func (a *App) Draw(screen *ebiten.Image) {
 
 func (a *App) drawGame(screen *ebiten.Image) {
 	m := &a.m
-	c := Canvas{Dst: screen, S: 1}
+	c := a.canvas(screen)
 	// Redraw the flat table only when something on it changed (or ships
 	// are sliding or fading in): it's the most expensive part of the frame.
 	key := tableKey{m.G, m.Sel, m.Weapon, m.Mode, m.Card, a.hoverShip()}
@@ -363,10 +397,15 @@ func (a *App) drawGame(screen *ebiten.Image) {
 		p.Center[0] += (rnd(a.an.now*91) - 0.5) * 2 * a.an.shake
 		p.Center[1] += (rnd(a.an.now*57) - 0.5) * 2 * a.an.shake
 	}
+	p.Center = [2]float64{p.Center[0]*a.k + a.ox, p.Center[1]*a.k + a.oy} // to real pixels
+	p.Scale *= a.k
 	p.drawProjected(screen, a.table, a.fx, tableSS, [3]float32{0.37, 0.89, 1}, a.an.now, a.an.glitch)
 
 	h := m.layoutHUD()
 	m.drawHUD(c, h, a.mx, a.my, a.an.handProgress)
+	if !a.an.Busy() {
+		a.drawCloseUp(c)
+	}
 	a.an.drawScreenFX(c, h)
 
 	// Under the table: what to do next, a toast, and the last log lines.
@@ -451,7 +490,11 @@ func (a *App) scripted() error {
 		wait = 20
 	}
 	if f == max(0, n-1)*shotEvery+wait {
-		img := ebiten.NewImage(ScreenW, ScreenH)
+		w, h := a.lw, a.lh // the window's real size (the layout size before the first frame)
+		if w == 0 {
+			w, h = ScreenW, ScreenH
+		}
+		img := ebiten.NewImage(w, h)
 		a.Draw(img)
 		if err := savePNG(a.opts.Shot, img); err != nil {
 			return err

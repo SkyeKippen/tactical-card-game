@@ -12,7 +12,7 @@ import (
 // ---- Everything around the table (drawn straight onto the screen) -----
 
 const (
-	ScreenW = 1440
+	ScreenW = 1600
 	ScreenH = 900
 
 	sideX = ScreenW - 28 - 280.0

@@ -23,6 +23,8 @@ type Model struct {
 	Weapon int               // selected weapon of Sel
 	Mode   Mode
 	Card   engine.InstanceID // the hand card being deployed (ModeDeploy)
+
+	Inspect engine.InstanceID // ship (either side) whose close-up is open (0 = none)
 }
 
 // Mode is what a click on one of your columns means right now.
@@ -294,10 +296,33 @@ func (m *Model) ClickShip(id engine.InstanceID) *protocol.Action {
 	}
 	if c.Owner == m.Me {
 		if m.Sel == id {
-			m.Sel = 0 // a second click deselects
+			m.Sel, m.Inspect = 0, 0 // a second click deselects
 		} else {
-			m.Sel, m.Weapon = id, m.firstWeapon(c)
+			m.Sel, m.Weapon, m.Inspect = id, m.firstWeapon(c), id
 		}
+		return nil
+	}
+	// An enemy ship that isn't a target right now: open (or close) its
+	// close-up.
+	if m.Inspect == id {
+		m.Inspect = 0
+	} else {
+		m.Inspect = id
+	}
+	return nil
+}
+
+// Inspected is the ship whose close-up is showing: the ship under the
+// mouse when it's a target you could click (a preview before you fire),
+// otherwise the last ship you clicked, while it's still on the table.
+func (m *Model) Inspected(hover engine.InstanceID) *engine.CardInstance {
+	if hover != 0 && m.Targetable(engine.ShipTarget(hover)) {
+		if c := m.G.Cards[hover]; c != nil && c.Zone == engine.ZoneBoard {
+			return c
+		}
+	}
+	if c := m.G.Cards[m.Inspect]; c != nil && c.Zone == engine.ZoneBoard {
+		return c
 	}
 	return nil
 }
@@ -384,7 +409,11 @@ func (m *Model) Cancel() {
 		m.Mode, m.Card = ModeIdle, 0
 		return
 	}
-	m.Sel = 0
+	if m.Inspect != 0 && m.Inspect != m.Sel {
+		m.Inspect = 0 // close an enemy's close-up, keep your selection
+		return
+	}
+	m.Sel, m.Inspect = 0, 0
 }
 
 // HandCards is my hand, in order.

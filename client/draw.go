@@ -99,6 +99,9 @@ type Canvas struct {
 	// Alpha, when between 0 and 1, makes everything drawn see-through
 	// (used to fade ships in as they deploy). 0 means fully solid.
 	Alpha float64
+	// OX, OY shift everything, in real pixels (centres the picture when
+	// the window's shape isn't 16:9).
+	OX, OY float64
 }
 
 // k applies the canvas's Alpha to a colour.
@@ -122,16 +125,18 @@ func (r Rect) CY() float64          { return r.Y + r.H/2 }
 func (r Rect) Bottom() float64      { return r.Y + r.H }
 func (r Rect) Right() float64       { return r.X + r.W }
 
-func (c Canvas) f(v float64) float32 { return float32(v * c.S) }
+func (c Canvas) f(v float64) float32  { return float32(v * c.S) }      // a length
+func (c Canvas) fx(x float64) float32 { return float32(x*c.S + c.OX) } // a position
+func (c Canvas) fy(y float64) float32 { return float32(y*c.S + c.OY) }
 
 func (c Canvas) Fill(r Rect, col color.Color) {
-	vector.DrawFilledRect(c.Dst, c.f(r.X), c.f(r.Y), c.f(r.W), c.f(r.H), c.k(col), false)
+	vector.DrawFilledRect(c.Dst, c.fx(r.X), c.fy(r.Y), c.f(r.W), c.f(r.H), c.k(col), false)
 }
 
 // Stroke draws a rectangle outline whose line sits inside r.
 func (c Canvas) Stroke(r Rect, width float64, col color.Color) {
 	r = r.Inset(width / 2)
-	vector.StrokeRect(c.Dst, c.f(r.X), c.f(r.Y), c.f(r.W), c.f(r.H), c.f(width), c.k(col), true)
+	vector.StrokeRect(c.Dst, c.fx(r.X), c.fy(r.Y), c.f(r.W), c.f(r.H), c.f(width), c.k(col), true)
 }
 
 // Glow fakes a soft light around r with a few widening, fading outlines.
@@ -145,15 +150,15 @@ func (c Canvas) Glow(r Rect, col color.RGBA, size float64) {
 }
 
 func (c Canvas) Line(x0, y0, x1, y1, width float64, col color.Color) {
-	vector.StrokeLine(c.Dst, c.f(x0), c.f(y0), c.f(x1), c.f(y1), c.f(width), c.k(col), true)
+	vector.StrokeLine(c.Dst, c.fx(x0), c.fy(y0), c.fx(x1), c.fy(y1), c.f(width), c.k(col), true)
 }
 
 func (c Canvas) Circle(x, y, r float64, col color.Color) {
-	vector.DrawFilledCircle(c.Dst, c.f(x), c.f(y), c.f(r), c.k(col), true)
+	vector.DrawFilledCircle(c.Dst, c.fx(x), c.fy(y), c.f(r), c.k(col), true)
 }
 
 func (c Canvas) Ring(x, y, r, width float64, col color.Color) {
-	vector.StrokeCircle(c.Dst, c.f(x), c.f(y), c.f(r), c.f(width), c.k(col), true)
+	vector.StrokeCircle(c.Dst, c.fx(x), c.fy(y), c.f(r), c.f(width), c.k(col), true)
 }
 
 func (c Canvas) face(f Font) *text.GoTextFace {
@@ -172,7 +177,7 @@ const (
 // Text draws one line with its top edge at y.
 func (c Canvas) Text(s string, f Font, x, y float64, align Align, col color.Color) {
 	op := &text.DrawOptions{}
-	op.GeoM.Translate(x*c.S, y*c.S)
+	op.GeoM.Translate(x*c.S+c.OX, y*c.S+c.OY)
 	op.ColorScale.ScaleWithColor(c.k(col))
 	op.PrimaryAlign = [...]text.Align{text.AlignStart, text.AlignCenter, text.AlignEnd}[align]
 	text.Draw(c.Dst, s, c.face(f), op)
@@ -181,7 +186,7 @@ func (c Canvas) Text(s string, f Font, x, y float64, align Align, col color.Colo
 // TextMid draws one line vertically centred on y.
 func (c Canvas) TextMid(s string, f Font, x, y float64, align Align, col color.Color) {
 	op := &text.DrawOptions{}
-	op.GeoM.Translate(x*c.S, y*c.S)
+	op.GeoM.Translate(x*c.S+c.OX, y*c.S+c.OY)
 	op.ColorScale.ScaleWithColor(c.k(col))
 	op.PrimaryAlign = [...]text.Align{text.AlignStart, text.AlignCenter, text.AlignEnd}[align]
 	op.SecondaryAlign = text.AlignCenter
