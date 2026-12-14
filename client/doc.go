@@ -7,7 +7,9 @@
 //	hud.go                    header, sidebar (your fleet, selected ship, hand, End Turn)
 //	model.go                  selection, range highlighting, what a click means (no drawing)
 //	anim.go                   turns each update's events into a timeline of effects (shots, hits, explosions)
-//	connect.go                the connect screen
+//	closeup.go                the large close-up of a clicked ship
+//	overlay.go                OPTIONS dropdown, How to play, Card encyclopedia
+//	connect.go                the connect screen, and the guide while waiting for an opponent
 //	conn.go                   the server connection, or a local practice game
 //	app.go                    ties it together as an ebiten.Game
 //	draw.go                   colours, fonts, drawing helpers, ship silhouettes

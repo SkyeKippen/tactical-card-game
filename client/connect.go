@@ -1,6 +1,8 @@
 package client
 
 import (
+	"strings"
+
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 )
@@ -28,6 +30,10 @@ func practiceBtn() Rect {
 }
 
 func (a *App) updateConnect() {
+	if a.waiting {
+		a.updateWaiting()
+		return
+	}
 	f := &a.fields[a.focus]
 	f.text += string(ebiten.AppendInputChars(nil))
 	if repeat(ebiten.KeyBackspace) && len(f.text) > 0 {
@@ -69,6 +75,10 @@ func repeat(k ebiten.Key) bool {
 
 func (a *App) drawConnect(screen *ebiten.Image) {
 	c := a.canvas(screen)
+	if a.waiting {
+		a.drawWaiting(screen, c)
+		return
+	}
 	// A faint grid behind everything, like the table.
 	for x := 0.0; x < ScreenW; x += 40 {
 		c.Line(x, 0, x, ScreenH, 1, rgba(0x5FE3FF, 0.05))
@@ -120,4 +130,58 @@ func (a *App) drawConnect(screen *ebiten.Image) {
 	}
 	c.Text("Tab: next box · Enter: connect · Practice: play both fleets on this screen",
 		mono(11), ScreenW/2, ScreenH-40, Center, fade(colDim, 0.8))
+}
+
+// ---- Waiting for an opponent ---------------------------------------------
+//
+// Once connected, until a second player joins the room, the screen shows
+// the How to play guide, with a CANCEL button to go back.
+
+func cancelBtn() Rect { return Rect{ScreenW - 60 - 200, 44, 200, 50} }
+func waitPanel() Rect { return Rect{60, 140, ScreenW - 120, ScreenH - 140 - 40} }
+func waitBody() Rect  { p := waitPanel(); return Rect{p.X + 36, p.Y + 84, p.W - 72, p.H - 108} }
+
+func (a *App) updateWaiting() {
+	_, dy := ebiten.Wheel()
+	a.waitScroll = max(0, min(a.waitScroll-dy*48, a.waitH-waitBody().H))
+	if inpututil.IsKeyJustPressed(ebiten.KeyEscape) || (a.clicked() && cancelBtn().Contains(a.mx, a.my)) {
+		if a.conn != nil {
+			a.conn.Close()
+			a.conn = nil
+		}
+		a.waiting = false
+		a.setStatus("", false)
+	}
+}
+
+func (a *App) drawWaiting(screen *ebiten.Image, c Canvas) {
+	for x := 0.0; x < ScreenW; x += 40 {
+		c.Line(x, 0, x, ScreenH, 1, rgba(0x5FE3FF, 0.05))
+	}
+	for y := 0.0; y < ScreenH; y += 40 {
+		c.Line(0, y, ScreenW, y, 1, rgba(0x5FE3FF, 0.05))
+	}
+	c.Text("FLEET COMMANDER", head(30), 60, 34, Left, colCyan)
+	dots := strings.Repeat(".", a.frame/30%4)
+	status := strings.TrimRight(a.status, ".")
+	if status == "" {
+		status = "Waiting for an opponent"
+	}
+	c.Text(status+dots, body(20), 60, 78, Left, colInk)
+
+	b := cancelBtn()
+	button(c, b, false, b.Contains(a.mx, a.my), true)
+	c.TextMid("CANCEL", head(20), b.CX(), b.CY(), Center, colInk)
+
+	p := waitPanel()
+	c.Glow(p, colCyan, 14)
+	c.Fill(p, rgba(0x081828, 0.92))
+	c.Stroke(p, 1.5, rgba(0x5FE3FF, 0.6))
+	c.Text("HOW TO PLAY", head(32), p.X+36, p.Y+24, Left, colCyan)
+	c.Text("WHILE YOU WAIT", mono(12), p.Right()-36, p.Y+36, Right, colDim)
+	body := waitBody()
+	a.waitH = a.drawScrolled(screen, c, body, a.waitScroll, func(c Canvas, r Rect) float64 { return drawGuide(c, r) })
+	if a.waitH > body.H {
+		c.Text("SCROLL FOR MORE", mono(11), p.Right()-36, p.Bottom()-22, Right, colDim)
+	}
 }

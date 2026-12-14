@@ -81,3 +81,31 @@ func TestWeaponLook(t *testing.T) {
 		}
 	}
 }
+
+// An intercepted missile stops short, and the interception shows.
+func TestInterceptedShot(t *testing.T) {
+	g, m := battle(t)
+	an := newAnim()
+	mine := g.Players[m.Me].Board[0]
+	enemy := g.Players[m.Me.Opponent()].Board
+	if len(enemy) < 2 {
+		t.Skip("need two enemy ships")
+	}
+	evs := []engine.Event{
+		{Type: engine.EvWeaponFired, Player: m.Me, Card: mine, Weapon: 0, Target: engine.ShipTarget(enemy[0])},
+		{Type: engine.EvIntercepted, Player: m.Me.Opponent(), Card: enemy[1], Target: engine.ShipTarget(enemy[0])},
+	}
+	an.queue = append(an.queue, protocol.ServerMsg{Type: protocol.TypeUpdate, View: protocol.NewView(g, m.Me), Events: evs})
+	found := false
+	for frame := 0; frame < 4*tps; frame++ {
+		an.tick(m, func(msg protocol.ServerMsg) { _ = m.SetView(msg.View) })
+		for _, e := range an.effects {
+			if e.kind == fxNumber && e.text == "INTERCEPTED" {
+				found = true
+			}
+		}
+	}
+	if !found {
+		t.Error("no INTERCEPTED effect")
+	}
+}

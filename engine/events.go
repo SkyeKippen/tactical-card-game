@@ -22,6 +22,7 @@ const (
 	EvGameOver      EventType = "GameOver"
 	EvDeckEmpty     EventType = "DeckEmpty"
 	EvChoiceMade    EventType = "ChoiceMade"
+	EvIntercepted   EventType = "Intercepted"
 )
 
 // Event is one thing that happened. Not every field is used by every type:
@@ -43,6 +44,7 @@ const (
 //	GameOver       Player (winner), Amount (1 if it was a draw)
 //	DeckEmpty      Player (who tried to draw from an empty deck)
 //	ChoiceMade     Player (who chose), Card (the card that asked), Target (the pick)
+//	Intercepted    Player (defender), Card (the interceptor), Target (what the shot was aimed at)
 //
 // The UI animates these; triggers listen for them.
 //

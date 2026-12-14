@@ -9,6 +9,9 @@ type EffectSpec struct {
 	Type   string `json:"type"`
 	Amount int    `json:"amount,omitempty"`
 	Target string `json:"target,omitempty"`
+	// Range, if set, keeps only enemy ships within this distance of the
+	// card's own ship (where it was, for a "when destroyed" effect).
+	Range int `json:"range,omitempty"`
 }
 
 // EffectContext is everything an effect needs to know about why it's
@@ -37,7 +40,10 @@ var effectRegistry = map[string]effectBuilder{
 		if err := needAmountAndTarget(s); err != nil {
 			return nil, err
 		}
-		return dealDamage{amount: s.Amount, target: s.Target}, nil
+		if s.Range < 0 || (s.Range > 0 && s.Target != "enemy_ships" && s.Target != "chosen") {
+			return nil, fmt.Errorf("DealDamage: range only works with enemy_ships or chosen")
+		}
+		return dealDamage{amount: s.Amount, target: s.Target, rng: s.Range}, nil
 	},
 	"Draw": func(s EffectSpec) (Effect, error) {
 		if s.Amount <= 0 {
@@ -144,6 +150,30 @@ func (g *Game) ship(t Target) *CardInstance {
 	return c
 }
 
+// sourceRow is the row of the card an effect comes from: where its ship
+// is, or where it was if this effect was set off by its destruction.
+// RowNone for orders.
+func sourceRow(g *Game, ctx EffectContext) Row {
+	if s := g.ship(ShipTarget(ctx.Source)); s != nil {
+		return s.Row
+	}
+	if ctx.Cause.Type == EvShipDestroyed && ctx.Cause.Card == ctx.Source {
+		return ctx.Cause.Row
+	}
+	return RowNone
+}
+
+// withinRange reports whether target t is an enemy ship at most rng away
+// from the effect's source ship.
+func withinRange(g *Game, ctx EffectContext, t Target, rng int) bool {
+	from := sourceRow(g, ctx)
+	s := g.ship(t)
+	if from == RowNone || s == nil || s.Owner == ctx.Controller {
+		return false
+	}
+	return Distance(from, s.Row) <= rng
+}
+
 // ---- Effects --------------------------------------------------------------
 
 // dealDamage goes through the same shield -> armor -> hull pipeline as
@@ -151,11 +181,15 @@ func (g *Game) ship(t Target) *CardInstance {
 type dealDamage struct {
 	amount int
 	target string
+	rng    int // 0 = any distance
 }
 
 func (e dealDamage) Resolve(g *Game, ctx EffectContext) []Event {
 	var evs []Event
 	for _, t := range resolveTargets(g, e.target, ctx) {
+		if e.rng > 0 && !withinRange(g, ctx, t, e.rng) {
+			continue
+		}
 		evs = append(evs, g.hit(t, e.amount, ctx.Source)...)
 	}
 	return evs

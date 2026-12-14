@@ -27,9 +27,9 @@ func (m *Model) describe(ev engine.Event) string {
 		switch t.Kind {
 		case engine.TargetPlayer:
 			if t.Player == m.Me {
-				return "your flagship"
+				return "your Admiral"
 			}
-			return "the enemy flagship"
+			return "the enemy Admiral"
 		case engine.TargetShip:
 			return card(t.Card)
 		}
@@ -61,6 +61,12 @@ func (m *Model) describe(ev engine.Event) string {
 			name = c.Def.Weapons[ev.Weapon].Name
 		}
 		return fmt.Sprintf("%s fires %s at %s", card(ev.Card), name, target(ev.Target))
+	case engine.EvIntercepted:
+		whose := "the enemy"
+		if ev.Player == m.Me {
+			whose = "your"
+		}
+		return fmt.Sprintf("   shot down by %s %s!", whose, card(ev.Card))
 	case engine.EvShieldHit:
 		return fmt.Sprintf("   %s: shields absorb %d", target(ev.Target), ev.Amount)
 	case engine.EvArmorBlocked:

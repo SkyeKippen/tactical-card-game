@@ -26,6 +26,7 @@ var (
 	ErrNoSupplies       = errors.New("not enough supplies")
 	ErrBadTarget        = errors.New("invalid target")
 	ErrOutOfRange       = errors.New("target is outside that weapon's range")
+	ErrAdmiralScreened  = errors.New("the enemy Admiral can't be attacked while they still have ships on the field")
 	ErrAlreadyMoving    = errors.New("that ship is already moving")
 	ErrBadMove          = errors.New("ships move one row at a time")
 )
@@ -132,6 +133,9 @@ func (a Fire) validate(g *Game) error {
 		if a.Target.Player != enemy {
 			return ErrBadTarget
 		}
+		if !g.AdmiralExposed(enemy) {
+			return ErrAdmiralScreened
+		}
 	case TargetShip:
 		t := g.ship(a.Target)
 		if t == nil || t.Owner != enemy {
@@ -141,7 +145,7 @@ func (a Fire) validate(g *Game) error {
 		return ErrBadTarget
 	}
 	// Note: a ship that's mid-move still fires from (and is hit in) its old row.
-	if !w.InRange(Distance(s.Row, g.targetRow(a.Target))) {
+	if !g.WeaponReaches(s, a.Weapon, Distance(s.Row, g.targetRow(a.Target))) {
 		return ErrOutOfRange
 	}
 	return nil
@@ -153,6 +157,12 @@ func (a Fire) execute(g *Game) []Event {
 	s.Fired[a.Weapon] = true
 	s.Supplies -= w.SupplyCost
 	evs := []Event{{Type: EvWeaponFired, Player: a.Player, Card: s.ID, Weapon: a.Weapon, Target: a.Target}}
+	if w.Interceptable {
+		defender := a.Player.Opponent()
+		if by := g.intercept(defender); by != 0 {
+			return append(evs, Event{Type: EvIntercepted, Player: defender, Card: by, Target: a.Target})
+		}
+	}
 	return append(evs, g.hit(a.Target, w.Damage, s.ID)...)
 }
 

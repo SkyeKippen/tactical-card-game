@@ -225,12 +225,12 @@ func (c *Commands) showTargets(ship engine.InstanceID) {
 		}
 		fmt.Fprintf(out, "  %d) %s%s\n", i+1, weaponStats(w), status)
 		var hits []string
-		if w.InRange(engine.Distance(sh.Row, engine.PlayerRow)) {
+		if g.AdmiralExposed(enemy) && g.WeaponReaches(sh, i, engine.Distance(sh.Row, engine.PlayerRow)) {
 			hits = append(hits, PlayerName(enemy)+" (player)")
 		}
 		for _, id := range g.Players[enemy].Board {
 			t := g.Cards[id]
-			if w.InRange(engine.Distance(sh.Row, t.Row)) {
+			if g.WeaponReaches(sh, i, engine.Distance(sh.Row, t.Row)) {
 				hits = append(hits, CardName(g, id))
 			}
 		}

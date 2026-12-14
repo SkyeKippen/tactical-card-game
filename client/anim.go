@@ -381,6 +381,7 @@ func (an *Anim) build(m *Model, msg protocol.ServerMsg) *timeline {
 	cursor := 0.0  // where the next thing goes on the timeline
 	impact := -1.0 // first impact (when the board switches, if nothing explodes)
 	lastBlow := -1.0
+	var interceptAt [2]float64            // where the last intercepted missile was shot down
 	shotTo := map[engine.Target]float64{} // a shot already on its way to this target lands at...
 	hitsOn := map[engine.Target]int{}     // numbers already shown on a target, to stack them
 	effectSrc := engine.InstanceID(-1)    // source of the last card-effect volley
@@ -440,7 +441,7 @@ func (an *Anim) build(m *Model, msg protocol.ServerMsg) *timeline {
 		}
 	}
 
-	for _, ev := range msg.Events {
+	for i, ev := range msg.Events {
 		ev := ev
 		switch ev.Type {
 		case engine.EvWeaponFired:
@@ -454,6 +455,12 @@ func (an *Anim) build(m *Model, msg protocol.ServerMsg) *timeline {
 			kind, travel := weaponLook(w.Name)
 			col := sideCol(s.Owner)
 			start := cursor
+			// Shot down on the way: the missile only gets ~70% of the way.
+			if i+1 < len(msg.Events) && msg.Events[i+1].Type == engine.EvIntercepted {
+				to = [2]float64{from[0] + (to[0]-from[0])*0.7, from[1] + (to[1]-from[1])*0.7}
+				travel *= 0.7
+				interceptAt = to
+			}
 			at(start, func(now float64) {
 				an.add(effect{kind: fxMuzzle, t0: now, dur: 0.25, a: from, col: col})
 				an.add(effect{kind: kind, t0: now, dur: travel + 0.15, a: from, b: to, col: col})
@@ -461,6 +468,26 @@ func (an *Anim) build(m *Model, msg protocol.ServerMsg) *timeline {
 			shotTo[ev.Target] = start + travel
 			cursor = start + travel
 			effectSrc = -1
+
+		case engine.EvIntercepted:
+			// A point-defense burst from the interceptor meets the missile.
+			t := cursor
+			firstImpact(t)
+			p := interceptAt
+			from, ok := aim(engine.ShipTarget(ev.Card))
+			col := sideCol(ev.Player)
+			at(t-0.12, func(now float64) {
+				if ok {
+					an.add(effect{kind: fxTracer, t0: now, dur: 0.2, a: from, b: p, col: col})
+				}
+			})
+			at(t, func(now float64) {
+				an.add(effect{kind: fxArmorHit, t0: now, dur: 0.5, a: p, col: rgb(0xFFF1C9)})
+				an.add(effect{kind: fxShieldHit, t0: now, dur: 0.4, a: p, col: col})
+			})
+			at(t, func(now float64) {
+				an.add(effect{kind: fxNumber, t0: now, dur: 1.1, a: p, text: "INTERCEPTED", col: col})
+			})
 
 		case engine.EvShieldHit:
 			t := landing(ev)

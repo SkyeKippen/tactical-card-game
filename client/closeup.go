@@ -47,7 +47,7 @@ func (a *App) closeUpFor() (closeUp, bool) {
 		x0, y0, x1, y1 = min(x0, x), min(y0, y), max(x1, x), max(y1, y)
 	}
 	cu := closeUp{s: s, ship: Rect{x0, y0, x1 - x0, y1 - y0}}
-	cu.text = Wrap(s.Def.Text, body(16), closeW-36)
+	cu.text = Wrap(s.Def.Text, body(16), closeW-36-16) // slack: scaled text runs a little wider
 	cu.height = 52 + 34 + 96 + 4*30 + 16 + float64(max(1, len(s.Def.Weapons)))*50 + 12
 	if len(cu.text) > 0 {
 		cu.height += float64(len(cu.text))*20 + 12
@@ -83,6 +83,8 @@ func (a *App) closeUpRect() (Rect, bool) {
 
 func closeStatus(s *engine.CardInstance) string {
 	switch {
+	case s.Def.Intercept > 0 && s.Moving == nil && !s.JustDeployed:
+		return fmt.Sprintf("POINT DEFENSE · %d%% VS MISSILES", s.Def.Intercept)
 	case s.Moving != nil:
 		return fmt.Sprintf("MOVING TO %s ROW · ARRIVES IN %d TURN%s", rowWord(s.Moving.To), s.Moving.TurnsLeft, plural(s.Moving.TurnsLeft))
 	case s.JustDeployed:
@@ -173,7 +175,11 @@ func (a *App) drawCloseUp(c Canvas) {
 		shield += fmt.Sprintf("  +%d/T", s.Def.ShieldRegen)
 	}
 	stat("SHIELDS", shield, ratio(s.Shield, s.Def.Shield), rgb(0xB8F3FF))
-	stat("ARMOR", fmt.Sprintf("−%d PER HIT", s.Armor()), 0, ink)
+	armor := "NONE"
+	if s.Armor() > 0 {
+		armor = fmt.Sprintf("−%d PER HIT", s.Armor())
+	}
+	stat("ARMOR", armor, 0, ink)
 	stat("SUPPLIES", fmt.Sprintf("%d / %d", s.Supplies, s.Def.Supplies), ratio(s.Supplies, s.Def.Supplies), fade(ink, 0.7))
 	y += 16
 
@@ -185,15 +191,14 @@ func (a *App) drawCloseUp(c Canvas) {
 	for i, wp := range s.Def.Weapons {
 		c.Text(strings.ToUpper(wp.Name), head(20), x, y, Left, colInk)
 		c.Text(fmt.Sprintf("%d DMG", wp.Damage), head(20), x+w, y, Right, ink)
-		rng := fmt.Sprint(wp.MinRange)
-		if wp.MaxRange != wp.MinRange {
-			rng = fmt.Sprintf("%d–%d", wp.MinRange, wp.MaxRange)
-		}
-		line := "RANGE " + rng
+		line := "RANGE " + rangeText(wp, m.G.RangeBonus(s))
 		if wp.SupplyCost > 0 {
 			line += fmt.Sprintf(" · %d SUPPLY", wp.SupplyCost)
 		}
-		c.Text(line, mono(13), x, y+25, Left, colSoft)
+		if wp.Interceptable {
+			line += " · MISSILE"
+		}
+		c.Text(Fit(line, mono(13), w-60), mono(13), x, y+25, Left, colSoft)
 		if mine && i < len(s.Fired) && s.Fired[i] {
 			c.Text("FIRED", mono(13), x+w, y+25, Right, colAmber)
 		}

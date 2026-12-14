@@ -148,6 +148,9 @@ func weaponStats(w engine.WeaponDef) string {
 	if w.SupplyCost > 0 {
 		s += ", " + paint(theme.Supplies, fmt.Sprintf("%d sup", w.SupplyCost))
 	}
+	if w.Interceptable {
+		s += ", missile (can be intercepted)"
+	}
 	return s
 }
 
@@ -276,6 +279,8 @@ func describe(g *engine.Game, ev engine.Event) string {
 	case engine.EvWeaponFired:
 		w := g.Cards[ev.Card].Def.Weapons[ev.Weapon]
 		return fmt.Sprintf("%s fires %s at %s", CardName(g, ev.Card), w.Name, TargetName(g, ev.Target))
+	case engine.EvIntercepted:
+		return fmt.Sprintf("   shot down by %s!", CardName(g, ev.Card))
 	case engine.EvShieldHit:
 		return fmt.Sprintf("   %s: %s", TargetName(g, ev.Target), paint(theme.Shield, fmt.Sprintf("shields absorb %d", ev.Amount)))
 	case engine.EvArmorBlocked:

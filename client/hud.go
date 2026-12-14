@@ -175,8 +175,11 @@ func (m *Model) drawHUD(c Canvas, h hud, mx, my float64, handIn func(engine.Inst
 	c.TextMid("/20", head(15), lx, eb.CY()+5, Left, colDim)
 	lx += Width("/20", head(15)) + 16
 	info := fmt.Sprintf("CMD %d/%d · HAND %d · DECK %d", them.Command, them.MaxCommand, len(them.Hand), len(them.Deck))
-	if enemyTarget {
+	switch {
+	case enemyTarget:
 		info = "CLICK TO TARGET"
+	case m.Selected() != nil && m.MyTurn() && !m.G.AdmiralExposed(m.Me.Opponent()):
+		info = "SCREENED BY THEIR SHIPS"
 	}
 	c.TextMid(info, mono(11), lx, eb.CY(), Left, colSoft)
 
@@ -315,15 +318,15 @@ func (m *Model) drawSelected(c Canvas, h hud, mx, my float64) {
 		}
 		c.Text(strings.ToUpper(w.Name), head(16), wr.X+10, wr.Y+6, Left, ink)
 		c.Text(fmt.Sprintf("%d DMG", w.Damage), head(16), wr.Right()-10, wr.Y+6, Right, colCyan)
-		rng := fmt.Sprint(w.MinRange)
-		if w.MaxRange != w.MinRange {
-			rng = fmt.Sprintf("%d–%d", w.MinRange, w.MaxRange)
-		}
+		rng := rangeText(w, m.G.RangeBonus(s))
 		cost := "NO SUPPLY COST"
 		if w.SupplyCost > 0 {
 			cost = fmt.Sprintf("%d SUPPLY", w.SupplyCost)
 		}
 		line := fmt.Sprintf("RANGE %s · %s", rng, cost)
+		if ic := m.G.InterceptChance(m.Me.Opponent()); w.Interceptable && ic > 0 {
+			line += fmt.Sprintf(" · %.0f%% INTERCEPT", 100*ic)
+		}
 		c.Text(line, mono(10), wr.X+10, wr.Y+27, Left, colSoft)
 		if !ready {
 			c.Text(why, mono(10), wr.Right()-10, wr.Y+27, Right, colAmber)
@@ -349,4 +352,18 @@ func ternary(b bool, x, y float64) float64 {
 		return x
 	}
 	return y
+}
+
+// rangeText is a weapon's range band, including any bonus from closing
+// the gap (shown as "1–2 (+1)").
+func rangeText(w engine.WeaponDef, bonus int) string {
+	hi := w.MaxRange + bonus
+	out := fmt.Sprint(w.MinRange)
+	if hi != w.MinRange {
+		out = fmt.Sprintf("%d–%d", w.MinRange, hi)
+	}
+	if bonus > 0 {
+		out += fmt.Sprintf(" (+%d)", bonus)
+	}
+	return out
 }

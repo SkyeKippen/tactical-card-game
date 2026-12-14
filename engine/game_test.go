@@ -157,7 +157,8 @@ func TestRangeBands(t *testing.T) {
 		want     error // nil = should hit
 	}{
 		{"corvette hits enemy close", "corvette", RowClose, RowClose, nil},
-		{"corvette can't reach enemy mid", "corvette", RowClose, RowMid, ErrOutOfRange},
+		{"corvette reaches enemy mid when their close row is empty", "corvette", RowClose, RowMid, nil},
+		{"corvette can't reach enemy rear even then", "corvette", RowClose, RowRear, ErrOutOfRange},
 		{"corvette in mid can't reach anything", "corvette", RowMid, RowClose, ErrOutOfRange},
 		{"artillery in rear hits enemy close (d=3)", "artillery", RowRear, RowClose, nil},
 		{"artillery in rear hits enemy rear (d=5)", "artillery", RowRear, RowRear, nil},
@@ -186,6 +187,92 @@ func TestFiringAtThePlayerUsesPlayerRow(t *testing.T) {
 	g.apply(Fire{Player: 0, Ship: artillery, Weapon: 0, Target: PlayerTarget(1)})
 	if got := g.Players[1].Life; got != StartingLife-5 {
 		t.Errorf("player 1 life = %d, want %d", got, StartingLife-5)
+	}
+}
+
+// Closing the gap: +1 max range for your Close row while the enemy's Close
+// row is empty, and only then.
+func TestClosingTheGap(t *testing.T) {
+	g := setup(t)
+	corvette := g.ship(0, "corvette", RowClose)
+	inMid := g.ship(0, "corvette", RowMid)
+	target := g.ship(1, "tank", RowMid)
+	blocker := g.ship(1, "tank", RowClose)
+
+	_, err := g.Apply(Fire{Player: 0, Ship: corvette, Weapon: 0, Target: ShipTarget(target)})
+	expectErr(t, "enemy close row occupied", err, ErrOutOfRange)
+
+	// The blocker starts moving back: it still sits in Close until it arrives.
+	g.Cards[blocker].Moving = &Transit{To: RowMid, TurnsLeft: 1}
+	_, err = g.Apply(Fire{Player: 0, Ship: corvette, Weapon: 0, Target: ShipTarget(target)})
+	expectErr(t, "blocker leaving but not gone", err, ErrOutOfRange)
+
+	g.move(blocker, ZoneDiscard)
+	if g.RangeBonus(g.Cards[inMid]) != 0 {
+		t.Error("only ships in the Close row get the bonus")
+	}
+	g.apply(Fire{Player: 0, Ship: corvette, Weapon: 0, Target: ShipTarget(target)})
+}
+
+// The Admiral (the enemy player) is screened while they have ships.
+func TestAdmiralScreenedByShips(t *testing.T) {
+	g := setup(t)
+	artillery := g.ship(0, "artillery", RowRear)
+	escort := g.ship(1, "tank", RowRear)
+
+	_, err := g.Apply(Fire{Player: 0, Ship: artillery, Weapon: 0, Target: PlayerTarget(1)})
+	expectErr(t, "admiral with escort", err, ErrAdmiralScreened)
+
+	g.move(escort, ZoneDiscard)
+	g.apply(Fire{Player: 0, Ship: artillery, Weapon: 0, Target: PlayerTarget(1)})
+	if g.Players[1].Life != StartingLife-5 {
+		t.Errorf("life = %d, want %d", g.Players[1].Life, StartingLife-5)
+	}
+}
+
+// A DealDamage with a range only reaches enemy ships that close to the
+// card's ship, measured from where it died for a "when destroyed" effect.
+func TestFireshipBlastRange(t *testing.T) {
+	defs, err := LoadCards(strings.NewReader(`[
+	  {"id":"tank","name":"Tank","type":"ship","cost":1,"hull":5},
+	  {"id":"corvette","name":"Corvette","type":"ship","cost":1,"hull":3,
+	   "weapons":[{"name":"Laser","damage":2,"minRange":1,"maxRange":1}]},
+	  {"id":"artillery","name":"Artillery","type":"ship","cost":1,"hull":9,
+	   "weapons":[{"name":"Gun","damage":5,"minRange":1,"maxRange":5}]},
+	  {"id":"fireship","name":"Fireship","type":"ship","cost":2,"hull":1,
+	   "triggers":[{"on":"Destroyed","effects":[{"type":"DealDamage","amount":2,"target":"enemy_ships","range":1}]}]}]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name    string
+		at      Row
+		hitsRow Row // the one enemy row it should damage (RowNone = none)
+	}{
+		{"fireship in close hits only enemy close", RowClose, RowClose},
+		{"fireship in mid hits nothing", RowMid, RowNone},
+	} {
+		g := setup(t)
+		g.defs = defs
+		shooter := g.ship(0, "artillery", RowRear)
+		byRow := map[Row]InstanceID{}
+		for _, r := range []Row{RowClose, RowMid, RowRear} {
+			byRow[r] = g.ship(0, "tank", r)
+		}
+		fire := g.ship(1, "fireship", c.at)
+		g.apply(Fire{Player: 0, Ship: shooter, Weapon: 0, Target: ShipTarget(fire)})
+		for r, id := range byRow {
+			want := 5
+			if r == c.hitsRow {
+				want = 3
+			}
+			if got := g.Cards[id].Hull; got != want {
+				t.Errorf("%s: tank in row %d hull = %d, want %d", c.name, r, got, want)
+			}
+		}
+		if got := g.Cards[shooter].Hull; got != 9 {
+			t.Errorf("%s: shooter hull = %d, want 9", c.name, got)
+		}
 	}
 }
 
@@ -456,5 +543,63 @@ func TestBadCardFilesAreRejected(t *testing.T) {
 		if _, err := LoadCards(strings.NewReader(src)); err == nil {
 			t.Errorf("%s: expected an error", name)
 		}
+	}
+}
+
+// Interceptable shots can be stopped by the defender's interceptors, each
+// rolling on its own.
+func TestInterception(t *testing.T) {
+	defs, err := LoadCards(strings.NewReader(`[
+	  {"id":"tank","name":"Tank","type":"ship","cost":1,"hull":50},
+	  {"id":"launcher","name":"Launcher","type":"ship","cost":1,"hull":5,
+	   "weapons":[{"name":"Missile","damage":3,"minRange":1,"maxRange":5,"interceptable":true},
+	              {"name":"Gun","damage":3,"minRange":1,"maxRange":5}]},
+	  {"id":"wall","name":"Wall","type":"ship","cost":1,"hull":5,"intercept":100},
+	  {"id":"picket","name":"Picket","type":"ship","cost":1,"hull":5,"intercept":25}]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	shoot := func(g *testGame, launcher, target InstanceID, weapon int) []Event {
+		g.Cards[launcher].Fired[weapon] = false
+		return g.apply(Fire{Player: 0, Ship: launcher, Weapon: weapon, Target: ShipTarget(target)})
+	}
+
+	g := setup(t)
+	g.defs = defs
+	launcher := g.ship(0, "launcher", RowMid)
+	target := g.ship(1, "tank", RowMid)
+	wall := g.ship(1, "wall", RowRear)
+	evs := shoot(g, launcher, target, 0)
+	if !hasEvent(evs, EvIntercepted) || hasEvent(evs, EvHullHit) {
+		t.Fatalf("100%% interceptor should stop the missile: %+v", evs)
+	}
+	if evs[len(evs)-1].Card != wall {
+		t.Error("Intercepted should name the interceptor")
+	}
+	evs = shoot(g, launcher, target, 1)
+	if hasEvent(evs, EvIntercepted) || !hasEvent(evs, EvHullHit) {
+		t.Fatal("a gun isn't interceptable")
+	}
+
+	// Two 25% pickets: about 1 - 0.75² = 43.75% of missiles stopped.
+	g = setup(t)
+	g.defs = defs
+	launcher = g.ship(0, "launcher", RowMid)
+	target = g.ship(1, "tank", RowMid)
+	g.ship(1, "picket", RowClose)
+	g.ship(1, "picket", RowRear)
+	if c := g.InterceptChance(1); c < 0.437 || c > 0.438 {
+		t.Errorf("InterceptChance = %v, want 0.4375", c)
+	}
+	stopped := 0
+	const shots = 4000
+	for i := 0; i < shots; i++ {
+		g.Cards[target].Hull = 50
+		if hasEvent(shoot(g, launcher, target, 0), EvIntercepted) {
+			stopped++
+		}
+	}
+	if f := float64(stopped) / shots; f < 0.40 || f > 0.48 {
+		t.Errorf("stopped %.1f%% of missiles, want about 43.75%%", 100*f)
 	}
 }

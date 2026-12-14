@@ -71,7 +71,7 @@ go run ./cmd/holo -demo                             # practice game that starts 
 
 The battle sits on a tilted holo-table: the enemy fleet on the left, yours on the right, rows as columns (enemy Rear | Mid | Close || your Close | Mid | Rear). Your fleet, the selected ship, your hand and End Turn are down the right edge.
 
-- **Fire:** click one of your ships, pick a weapon on the right (or press 1-4). The enemy columns it can reach light up amber with their distance; click a lit ship (or the enemy fleet box, when the weapon reaches their flagship) to fire.
+- **Fire:** click one of your ships, pick a weapon on the right (or press 1-4). The enemy columns it can reach light up amber with their distance; click a lit ship to fire, or the enemy's box once they have no ships left and the weapon reaches their Admiral. Click any ship (either side) for a close-up of its stats. OPTIONS at the top opens How to play and the Card encyclopedia; the guide also shows while you wait for an opponent.
 - **Play a card:** click it in your hand. Ships then ask for a row: your columns with room say DEPLOY HERE. Orders play straight away; if they need a target, the options glow and you click one.
 - **Move:** select a ship, press MOVE, click an adjacent row.
 - **Cancel:** right-click or Esc (first leaves deploy/move, then clears the selection).
@@ -140,7 +140,13 @@ At most 4 ships per row.
 
 **Running out of cards.** Nothing happens yet (the game just reports it). The rule hook is `outOfCards` in `engine/game.go`.
 
-**Attacking the player (provisional).** The enemy player counts as being in their Rear row for range purposes (`PlayerRow` in `combat.go`).
+**Attacking the Admiral.** The enemy player (their Admiral) can only be attacked once they have no ships on the field (`AdmiralExposed`), and counts as being in their Rear row for range purposes (`PlayerRow` in `combat.go`, provisional).
+
+**Closing the gap.** Ships in your Close row get +1 max range while the enemy's Close row is empty (`RangeBonus`).
+
+**Interception.** Weapons marked `"interceptable": true` (the Missile Rack) can be shot down: every defending ship with an `"intercept"` chance (Picket Corvette, 25%) rolls on its own, so they stack as 1-(0.75^n). An intercepted shot does no damage (`Intercepted` event).
+
+**Ranged effects.** A `DealDamage` effect can take `"range": N` to only hit enemy ships within N of its own ship (measured from where it died, for "when destroyed"). The Fireship uses `"range": 1`.
 
 ## How the engine works
 

@@ -108,8 +108,8 @@ func (g *Game) choiceOptions(filter ChooseFilter, chooser PlayerID) []Target {
 		self, ownShips = true, true
 	}
 	var out []Target
-	if players || filter == ChooseEnemy {
-		out = append(out, PlayerTarget(enemy))
+	if (players || filter == ChooseEnemy) && g.AdmiralExposed(enemy) {
+		out = append(out, PlayerTarget(enemy)) // screened while they have ships
 	}
 	if enemyShips {
 		out = append(out, shipTargets(g.Players[enemy].Board)...)

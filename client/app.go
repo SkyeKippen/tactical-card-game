@@ -41,10 +41,13 @@ type App struct {
 	conn   Conn
 
 	// Connect screen.
-	fields  [3]field
-	focus   int
-	status  string
-	isError bool
+	waiting    bool    // connected, waiting for an opponent (the guide shows)
+	waitScroll float64 // how far the guide is scrolled while waiting
+	waitH      float64 // the guide's height
+	fields     [3]field
+	focus      int
+	status     string
+	isError    bool
 
 	// Game screen.
 	m        Model
@@ -53,6 +56,7 @@ type App struct {
 	fx       *ebiten.Image // the effects layer, added on top of the table
 	an       *Anim
 	drawn    tableKey // what the table image currently shows
+	menu     menuState
 	log      []string
 	toast    string
 	toastErr bool
@@ -184,6 +188,7 @@ func (a *App) receive(msg protocol.ServerMsg) {
 		a.setStatus(msg.Text, false)
 	case protocol.TypeWaiting:
 		a.setStatus(msg.Text, false)
+		a.waiting = !a.inGame
 	case protocol.TypeNotice:
 		a.setStatus(msg.Text, false)
 		if a.inGame {
@@ -211,7 +216,7 @@ func (a *App) applyUpdate(msg protocol.ServerMsg) {
 		return
 	}
 	if !a.inGame {
-		a.inGame, a.log = true, nil
+		a.inGame, a.log, a.waiting = true, nil, false
 	}
 	for _, ev := range msg.Events {
 		if line := a.m.describe(ev); line != "" {
@@ -226,6 +231,7 @@ func (a *App) applyUpdate(msg protocol.ServerMsg) {
 func (a *App) disconnected() {
 	err := a.conn.Err()
 	a.conn = nil
+	a.waiting = false
 	switch {
 	case a.inGame && a.m.G != nil && a.m.G.Over:
 		a.say("The server closed the game.")
@@ -265,6 +271,7 @@ func (a *App) connect() {
 	}
 	SaveSettings(Settings{Server: server, Room: room, Name: name})
 	a.conn = Dial(server, room, name)
+	a.waiting, a.waitScroll = false, 0
 	a.setStatus("Connecting to "+ServerURL(server)+" ...", false)
 }
 
@@ -286,7 +293,8 @@ func (a *App) leaveGame() {
 		a.conn = nil
 	}
 	a.inGame = false
-	a.m.Sel, a.m.Mode, a.m.Card = 0, ModeIdle, 0
+	a.m.Sel, a.m.Mode, a.m.Card, a.m.Inspect = 0, ModeIdle, 0, 0
+	a.menu = menuState{}
 	a.m.G = nil
 	a.an = newAnim()
 	a.setStatus("", false)
@@ -302,6 +310,9 @@ func (a *App) updateGame() {
 			a.leaveGame()
 		}
 		return
+	}
+	if a.updateMenu() {
+		return // the options menu or one of its windows took the input
 	}
 	if inpututil.IsKeyJustPressed(ebiten.KeyEscape) || inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonRight) {
 		m.Cancel()
@@ -425,6 +436,8 @@ func (a *App) drawGame(screen *ebiten.Image) {
 
 	if m.G.Over {
 		a.drawGameOver(c)
+	} else {
+		a.drawMenu(screen, c)
 	}
 }
 

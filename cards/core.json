@@ -4,8 +4,8 @@
     "name": "Picket Corvette",
     "type": "ship",
     "cost": 1,
-    "text": "Fast, cheap screen for the front line.",
-    "hull": 3, "armor": 0, "shield": 2, "shieldRegen": 1, "supplies": 4,
+    "text": "Fast, cheap screen for the front line. Point defense: a 25% chance to shoot down each missile aimed at your side.",
+    "hull": 3, "armor": 0, "shield": 2, "shieldRegen": 1, "supplies": 4, "intercept": 25,
     "moveTurns": 1, "moveCost": 1,
     "weapons": [
       { "name": "Pulse Laser", "damage": 2, "minRange": 1, "maxRange": 1 }
@@ -21,7 +21,7 @@
     "moveTurns": 1, "moveCost": 1,
     "weapons": [
       { "name": "Autocannon", "damage": 2, "minRange": 1, "maxRange": 2 },
-      { "name": "Missile Rack", "damage": 3, "minRange": 2, "maxRange": 4, "supplyCost": 2 }
+      { "name": "Missile Rack", "damage": 3, "minRange": 2, "maxRange": 4, "supplyCost": 2, "interceptable": true }
     ]
   },
   {
@@ -53,14 +53,14 @@
     "name": "Fireship",
     "type": "ship",
     "cost": 2,
-    "text": "When destroyed, deal 2 damage to every enemy ship.",
+    "text": "When destroyed, deal 2 damage to every enemy ship within range 1 (from your Close row, the enemy's Close row).",
     "hull": 2, "armor": 0, "shield": 0, "supplies": 2,
     "moveTurns": 1, "moveCost": 1,
     "weapons": [
       { "name": "Point Defense", "damage": 1, "minRange": 1, "maxRange": 1 }
     ],
     "triggers": [
-      { "on": "Destroyed", "effects": [ { "type": "DealDamage", "amount": 2, "target": "enemy_ships" } ] }
+      { "on": "Destroyed", "effects": [ { "type": "DealDamage", "amount": 2, "target": "enemy_ships", "range": 1 } ] }
     ]
   },
   {

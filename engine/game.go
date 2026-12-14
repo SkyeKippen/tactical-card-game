@@ -155,8 +155,9 @@ func (g *Game) checkState() []Event {
 		for _, id := range board {
 			c := g.Cards[id]
 			if c.Hull <= 0 {
+				row := c.Row // remembered for "when destroyed" effects with a range
 				g.move(id, ZoneDiscard)
-				evs = append(evs, Event{Type: EvShipDestroyed, Player: c.Owner, Card: id})
+				evs = append(evs, Event{Type: EvShipDestroyed, Player: c.Owner, Card: id, Row: row})
 			}
 		}
 	}

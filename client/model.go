@@ -153,8 +153,8 @@ func (m *Model) Column(pid engine.PlayerID, row engine.Row) Column {
 	if pid != m.Me {
 		if s := m.Selected(); s != nil {
 			col.Dist = engine.Distance(s.Row, row)
-			if w := m.SelWeapon(); w != nil {
-				col.InRange = w.InRange(col.Dist)
+			if m.SelWeapon() != nil {
+				col.InRange = m.G.WeaponReaches(s, m.Weapon, col.Dist)
 			}
 		}
 		return col
@@ -198,8 +198,8 @@ func (m *Model) targetAction(t engine.Target) (protocol.Action, bool) {
 	var row engine.Row
 	switch t.Kind {
 	case engine.TargetPlayer:
-		if t.Player == m.Me {
-			return protocol.Action{}, false
+		if t.Player == m.Me || !m.G.AdmiralExposed(t.Player) {
+			return protocol.Action{}, false // screened while they have ships
 		}
 		row = engine.PlayerRow
 	case engine.TargetShip:
@@ -211,7 +211,7 @@ func (m *Model) targetAction(t engine.Target) (protocol.Action, bool) {
 	default:
 		return protocol.Action{}, false
 	}
-	if !s.Def.Weapons[m.Weapon].InRange(engine.Distance(s.Row, row)) {
+	if !m.G.WeaponReaches(s, m.Weapon, engine.Distance(s.Row, row)) {
 		return protocol.Action{}, false
 	}
 	tt := t

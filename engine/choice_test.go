@@ -15,8 +15,9 @@ func TestChoicePausesAndResumes(t *testing.T) {
 	if hasEvent(evs, EvHullHit) || g.Players[0].Command != MaxCommand-1 {
 		t.Fatal("card should be paid for, but no damage dealt yet")
 	}
-	// "any": enemy player, enemy ships, own player, own ships, in that order.
-	want := []Target{PlayerTarget(1), ShipTarget(enemy), PlayerTarget(0)}
+	// "any": enemy player, enemy ships, own player, own ships, in that order
+	// (the enemy player is left out: their corvette screens them).
+	want := []Target{ShipTarget(enemy), PlayerTarget(0)}
 	if len(g.Pending.Options) != len(want) {
 		t.Fatalf("options = %+v, want %+v", g.Pending.Options, want)
 	}
@@ -147,6 +148,22 @@ func TestChooseFilters(t *testing.T) {
 		ChooseFriendlyShip: {ShipTarget(mine)},
 		ChooseFriendly:     {me, ShipTarget(mine)},
 	}
+	// The enemy player is screened by their tank, so only offered once it's gone.
+	screened := map[ChooseFilter][]Target{
+		ChooseAny:   {ShipTarget(theirs), me, ShipTarget(mine)},
+		ChooseEnemy: {ShipTarget(theirs)},
+	}
+	for f, want := range screened {
+		got := g.choiceOptions(f, 0)
+		if len(got) != len(want) || got[0] != want[0] {
+			t.Errorf("%s with enemy ships: got %+v, want %+v", f, got, want)
+		}
+	}
+	g.move(theirs, ZoneDiscard)
+	cases[ChooseAny] = []Target{them, me, ShipTarget(mine)}
+	cases[ChooseShip] = []Target{ShipTarget(mine)}
+	cases[ChooseEnemy] = []Target{them}
+	cases[ChooseEnemyShip] = nil
 	for f, want := range cases {
 		got := g.choiceOptions(f, 0)
 		if len(got) != len(want) {

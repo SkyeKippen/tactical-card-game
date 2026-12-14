@@ -32,6 +32,7 @@ type CardDef struct {
 	MoveTurns   int         `json:"moveTurns,omitempty"`   // turns to move one row (default 1)
 	MoveCost    int         `json:"moveCost,omitempty"`    // supplies to start a move
 	Weapons     []WeaponDef `json:"weapons,omitempty"`
+	Intercept   int         `json:"intercept,omitempty"` // % chance to stop each interceptable shot at its side
 
 	Triggers []TriggerDef `json:"triggers,omitempty"`
 
@@ -55,6 +56,9 @@ type WeaponDef struct {
 	MinRange   int    `json:"minRange"`
 	MaxRange   int    `json:"maxRange"`
 	SupplyCost int    `json:"supplyCost,omitempty"`
+	// Interceptable shots (missiles) can be shot down on the way by the
+	// defending side's interceptors (see Game.intercept).
+	Interceptable bool `json:"interceptable,omitempty"`
 }
 
 // InRange reports whether a target at distance d is inside this weapon's band.
